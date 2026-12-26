@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/thane-logo.png" alt="Thane logo" width="80" />
+<img src="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/thane-logo.svg" alt="Thane logo" width="120" height="120" />
 
 # Thane
 
@@ -12,7 +12,8 @@
 [![license](https://img.shields.io/github/license/thanejs/thane?style=flat-square&color=blue)](https://github.com/thanejs/thane/blob/master/LICENSE)
 [![bundle size](https://img.shields.io/badge/counter_app-~1KB_gzip-brightgreen?style=flat-square)](https://github.com/thanejs/thane)
 [![TypeScript](https://img.shields.io/badge/TypeScript-first-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![CI](https://img.shields.io/github/actions/workflow/status/thanejs/thane/ci.yml?style=flat-square&label=tests)](https://github.com/thanejs/thane/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/thanejs/thane/ci.yml?branch=master&style=flat-square&label=tests)](https://github.com/thanejs/thane/actions)
+[![js-framework-benchmark](https://img.shields.io/badge/js--framework--benchmark-4th_of_213-brightgreen?style=flat-square)](https://krausest.github.io/js-framework-benchmark/2026/chrome158.html)
 
 <br />
 
@@ -23,7 +24,7 @@ and fine-grained signal subscriptions, so the browser does the least work it can
 
 <br />
 
-[Quick Start](#-quick-start) · [Developer Docs](docs/README.md) · [How Thane Compares](docs/comparison.md) · [Thane for Agents](docs/thane-for-agents.md) · [Contributing](docs/contributing/README.md)
+[Quick Start](#-quick-start) · [Developer Docs](docs/README.md) · [How Thane Compares](docs/comparison.md) · [Benchmark Results](https://krausest.github.io/js-framework-benchmark/current.html) · [Thane for Agents](docs/thane-for-agents.md) · [Contributing](docs/contributing/README.md)
 
 </div>
 
@@ -112,7 +113,7 @@ export const Counter = defineComponent(() => {
 
 ```javascript
 // Static template (parsed once, cloned per instance), first value included
-const __tpl = __T(`<button> Clicks: <!---->0<!----></button>`);
+const __tpl = __T(`<button>Clicks: <!---->0<!----></button>`);
 
 // _ns: the clone's elements, in document order
 __b: (_ctx, _ns, _subs) => {
@@ -131,6 +132,29 @@ __b: (_ctx, _ns, _subs) => {
 
 > **No virtual DOM.** No runtime template compiler. No tree to diff: only a keyed list compares anything, its keys.<br/>
 > The compiler traces every binding at build time and generates the exact DOM operations needed — nothing more.
+
+<br />
+
+## 🏁 Where Thane Stands in js-framework-benchmark
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/benchmark-dark.svg" />
+  <img src="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/benchmark-light.svg" alt="Duration relative to the fastest in js-framework-benchmark, Chrome 158: Vanilla JS 1.03, Thane 0.2.0 1.03, Vue Vapor 1.11, Solid 1.13, Svelte 1.18, Vue 1.28, Preact 1.30, Angular 1.50, React 1.55" width="600" />
+</picture>
+
+</div>
+
+Thane is **4th of 213** implementations in the
+[official results for Chrome 158](https://krausest.github.io/js-framework-benchmark/2026/chrome158.html): over the nine
+operations it takes 1.03 times as long as the fastest result of each, as the benchmark's weighted mean counts them. The
+three above it, two of them plain JavaScript, are marked there as using manual DOM manipulations, and Thane is not. The
+chart shows each framework's fastest entry without an added library.
+
+The entry measured is Thane 0.2.0, and 0.3 is level with it in speed.
+[The latest results](https://krausest.github.io/js-framework-benchmark/current.html) are a preview of the next official
+ones.
 
 <br />
 

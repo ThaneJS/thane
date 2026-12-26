@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14">
+  <title>js-framework-benchmark, Chrome 158: duration relative to the fastest</title>
+  <rect width="600" height="300" fill="#ffffff" />
+  <text x="142" y="22" fill="#59636e" font-size="13">Duration relative to the fastest, Chrome 158. Shorter is better.</text>
+  <text x="130" y="59" text-anchor="end" fill="#1f2328">Vanilla JS</text>
+  <path d="M142 46h263.1a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-263.1z" fill="#b7bec7" />
+  <text x="417.1" y="59" fill="#1f2328">1.03</text>
+  <text x="130" y="87" text-anchor="end" fill="#1f2328" font-weight="700">Thane <tspan fill="#59636e" font-size="12" font-weight="400">0.2.0</tspan></text>
+  <path d="M142 74h263.1a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-263.1z" fill="#257de0" />
+  <text x="417.1" y="87" fill="#1f2328" font-weight="700">1.03</text>
+  <text x="130" y="115" text-anchor="end" fill="#1f2328">Vue Vapor <tspan fill="#59636e" font-size="12" font-weight="400">3.6.0-rc</tspan></text>
+  <path d="M142 102h283.9a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-283.9z" fill="#b7bec7" />
+  <text x="437.9" y="115" fill="#1f2328">1.11</text>
+  <text x="130" y="143" text-anchor="end" fill="#1f2328">Solid <tspan fill="#59636e" font-size="12" font-weight="400">1.9.3</tspan></text>
+  <path d="M142 130h289.1a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-289.1z" fill="#b7bec7" />
+  <text x="443.1" y="143" fill="#1f2328">1.13</text>
+  <text x="130" y="171" text-anchor="end" fill="#1f2328">Svelte <tspan fill="#59636e" font-size="12" font-weight="400">5.42.1</tspan></text>
+  <path d="M142 158h302.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-302.0z" fill="#b7bec7" />
+  <text x="456" y="171" fill="#1f2328">1.18</text>
+  <text x="130" y="199" text-anchor="end" fill="#1f2328">Vue <tspan fill="#59636e" font-size="12" font-weight="400">3.5.39</tspan></text>
+  <path d="M142 186h328.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-328.0z" fill="#b7bec7" />
+  <text x="482" y="199" fill="#1f2328">1.28</text>
+  <text x="130" y="227" text-anchor="end" fill="#1f2328">Preact <tspan fill="#59636e" font-size="12" font-weight="400">11.0.0</tspan></text>
+  <path d="M142 214h333.2a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-333.2z" fill="#b7bec7" />
+  <text x="487.2" y="227" fill="#1f2328">1.30</text>
+  <text x="130" y="255" text-anchor="end" fill="#1f2328">Angular <tspan fill="#59636e" font-size="12" font-weight="400">22.2.2</tspan></text>
+  <path d="M142 242h385.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-385.0z" fill="#b7bec7" />
+  <text x="539" y="255" fill="#1f2328">1.50</text>
+  <text x="130" y="283" text-anchor="end" fill="#1f2328">React <tspan fill="#59636e" font-size="12" font-weight="400">19.2.0</tspan></text>
+  <path d="M142 270h398.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-398.0z" fill="#b7bec7" />
+  <text x="552" y="283" fill="#1f2328">1.55</text>
+  <path d="M142 40v252" stroke="#c2c2c2" />
+</svg>
