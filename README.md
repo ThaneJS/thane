@@ -36,54 +36,40 @@ and fine-grained signal subscriptions, so the browser does the least work it can
 
 ## ✅ If it builds, it updates
 
-A value worked out once from a signal shows the right number, and never changes again. In Thane it does not
-build:
+A live search, start to finish: each keystroke cancels the request before it, and the newest answer wins. It also has
+two bugs of the kind that reaches users. **Thane refuses to build either one:**
 
-<!-- fails: THANE417 -->
+<!-- fails: THANE420 -->
 ```typescript
-import { defineComponent, signal, html } from 'thane';
+import { computed, defineComponent, html, repeat, signal, when } from 'thane';
+import { api } from './api.js';
 
-export const Counter = defineComponent(() => {
-  const count = signal(0);
-  const double = count() * 2;
-  return html`<p>${count()} doubled is ${double}</p>`;
+export const Search = defineComponent(() => {
+  const query = signal('');
+  const products = computed(async (abort) => api.search(query(), abort));
+
+  return html`
+    <input bind:value=${query} placeholder="Search products" />
+    ${when(products, (found) => html`
+      <ul>${repeat(found, (item) => html`
+        <li><a href="/product/${item.id}">${item.name}</a></li>
+      `, { key: 'id' })}</ul>
+    `, { loading: html`<p>Searching…</p>` })}
+  `;
 });
 ```
 
 ```text
-src/main.ts:6:42 - error THANE417: `double` was read once from `count()` in setup and will not update.
-  fix: Read `count() * 2` in the template, or make `double` a `computed`.
-  docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane417
+src/search.ts:6:9 - error THANE420: `products` is shown in a template, and nothing shows that it failed: no `failed` template, and no read of `products.error()`.
+  fix: Give its `when()` one, `when(products, ready, { loading, failed })`, or show `products.error()`.
+src/search.ts:12:22 - error THANE437: No route of the app has the path `/product/…`.
+  fix: Correct the path, or add its route: a link that something else than the app answers has `rel="external"`.
 ```
 
-The same goes for a signal shown without its call, a computed that writes a signal, loaded data with nothing to
-show its failure, a save whose failure nothing reads, a signal written after an `await` outside an action, and a
-type error of any kind. `thane check` reports all of it in one run and builds nothing: it is the one command a
-person or a coding agent runs after every change.
+One command, `thane check`, reads your state, your async code, your links and your types, and gives you or your coding
+agent the line to write instead.
 
-The evidence, and what each piece of it shows:
-
-- **[The rules are numbered, and run](docs/reactivity-rules.md).** 34 rules of what an app has to get right for
-  the page to follow its state, each with an example that builds and one the build refuses. The test suite builds
-  every example, so the page cannot say what the compiler does not do.
-- **[Another checker's list of mistakes](docs/benchmarks/reactivescript-scenarios.md).** ReactiveScript's
-  specification has 75 programs about writes and async values that its checker refuses. Written in Thane, the
-  build refuses 40, 16 build and are correct, 3 build and misbehave, and 16 need something Thane does not have.
-- **[A defect benchmark](docs/benchmarks/defects.md).** A coding agent builds the same features in five frameworks,
-  and hidden tests count the reactive-state defects in what it leaves. What it knew of Thane was a guide of under
-  2,000 words and `thane check`. In the last full set, 105 sessions with a model of middle size, every run in
-  Thane, React, Solid 2.0 and Angular passed every hidden test, and 17 of 21 in ReactiveScript did. With a small
-  model on the four harder features, 10 of 12 Thane runs had no defect, against 12 for Solid 2.0, 11 for React and
-  Angular, and 2 for ReactiveScript. The suite does not rank the first four, and a Thane session writes more than a
-  React one to get there: 1.47 times the output in the first set, 1.36 times in the second. The page has every set,
-  and what each of them found wrong in Thane.
-- **[Thane beside React, Solid 2.0, ReactiveScript, Svelte and TSRX](docs/comparison.md).** The same code in
-  each, what a browser downloads, which mistakes each one reports and when, and what the others have that
-  Thane does not.
-
-What the build does not promise is written down as well: the 3 programs above, and the rest of
-[Known Limitations](docs/known-limitations.md). [Thane for Agents](docs/thane-for-agents.md) is the page for
-whoever puts an agent to work on a Thane app.
+**[34 rules, each one tested](docs/reactivity-rules.md)** · [How Thane compares](docs/comparison.md) · [The defect benchmark](docs/benchmarks/defects.md) · [What it does not catch](docs/known-limitations.md)
 
 <br />
 
