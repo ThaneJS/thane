@@ -1260,6 +1260,8 @@ export const generateInitBindingsFunction = ({
       emitPlainRow(`${rowVar}.cloneNode(true)`, rowScope.head, children);
       return;
     }
+    // A row finds the elements it binds by their places in it as written, which must be their places on the page
+    if (rowModel.problems.length > 0) throw structureError(rowModel);
 
     // Navigation to each element the item is written to: from the one before it where its path starts there
     // (_e0 = _el.firstElementChild, _e1 = _e0.nextElementSibling), which saves the steps to it in every row
