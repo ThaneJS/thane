@@ -16,7 +16,7 @@ They exist only at build time: the compiler turns each use into DOM code, so non
 return html`<h1>Hello, world!</h1>`;
 ```
 
-Static content is cloned from a pre-built `<template>` element — no runtime parsing.
+Static content is cloned from a `<template>` element, whose markup the browser parses once.
 
 ## Text Bindings
 
@@ -98,17 +98,10 @@ checks that as the component mounts, and throws when the name is not one:
 [thane] `label()` in `App`'s template is not a signal, so its binding cannot follow it. Give `label` a type the build can read, or write `computed(() => label())` and call that.
 ```
 
-**Without a type check** the compiler goes by how a call is written. That is every file of a project without a
-`tsconfig.json`, where the check cannot run (the build says so), and a file the project's `tsconfig.json` leaves
-out of `include`. There:
-
-- a name called without arguments in a template is read as a signal, with the same check in a development build;
-- a call is followed as it runs when it is of a member of an imported object, or, with arguments, of an imported
-  function, a function the setup gets from a call or takes out of an object, or a function prop; so is a helper
-  that calls an imported name;
-- a signal or a function that an object of the component or a row's item holds is not followed.
-
-Give the project a `tsconfig.json` that covers its sources, as `thane init` writes it.
+**A build always has the types.** A project without a `tsconfig.json` is a build error
+([THANE200](lint-rules.md#thane200)), and so is a file that the build compiles and the project's `tsconfig.json`
+leaves out ([THANE203](lint-rules.md#thane203)). Give the project a `tsconfig.json` that covers its sources, as
+`thane init` writes it.
 
 ### Functions of Another File
 
@@ -328,7 +321,7 @@ Compiled templates keep the text you write, with whitespace tidied the same way 
 - A space you write on a line is a space on the page, and a run of them is one: `<b>x</b> <i>y</i>` renders as "x y", and so do `<b>Total:</b> ${total()}`, ``<b>x</b> ${when(open(), html`<i>y</i>`)}`` and `<b>x</b> ${Badge()}`.
 - Whitespace that holds a line break is the layout of your file, and goes: between two elements, directives or components, and at the start and the end of an element's content. Beside text and beside a `${value()}` it is one space.
 - Whitespace around a `${…}` that is all its element holds goes: `<td> ${name()} </td>` is `<td>${name()}</td>`.
-- An attribute's value is kept as you write it, but `class`, whose names one space separates. A no-break space is a character like any other.
+- An attribute's value is kept as you write it, but `class` and the `d` of an SVG path, whose parts one space separates. A no-break space is a character like any other.
 - An HTML comment is a note in your source: the page has none, and markup that is commented out is not compiled.
 - Inside `<pre>`, `<textarea>`, `<script>` and `<style>`, content is kept exactly as written. A `${…}` in the
   content of a `<textarea>`, a `<title>`, a `<style>` or a `<script>` is a build error
@@ -354,7 +347,8 @@ The type check that `thane build`, `thane dev` and `thane check` run checks each
 | An event attribute, `@click=${…}` | a handler for that event, or an expression that runs on it (see [Event Handling](event-handling.md)) |
 
 `true` and `false` in content show as those words: only `null` and `undefined` show nothing. So
-`${done() && 'Done'}` shows `false` while `done()` is false; write `${done() ? 'Done' : ''}`.
+`${done() && 'Done'}` would show `false` while `done()` is false, and is a build error
+([THANE404](lint-rules.md#thane404)): write `${done() ? 'Done' : ''}`.
 
 An object, which would show as `[object Object]`, and a promise are type errors where they are written. A signal
 without its call, `${count}` or `when(open, …)`, is a build error of its own, whose fix is the call
@@ -561,9 +555,9 @@ The `${…}` of a template are not first evaluated in the order they are written
 
 1. **Build time:** The compiler parses the `html` literal and extracts all dynamic expressions.
 2. **Static template:** The template string, with the signals' initial values and an empty comment on each side of every text binding, becomes a `<template>` element in the compiled output.
-3. **Binding function:** The compiler generates a `__b(ctx, elements)` function. When the component mounts, the runtime clones the static template and passes the clone's elements to it, and the function:
+3. **Binding function:** The compiler generates a `__b(ctx, elements, cleanups)` function. When the component mounts, the runtime clones the static template and passes the clone's elements to it, and the function:
    - Reaches every bound node by a path computed at build time (`elements[2].firstChild.nextSibling`), without searching the DOM and without ids
-   - Creates signal subscriptions for each binding (text, attribute, style, or event), or, for a binding that calls a [function of another file](#functions-of-another-file), an effect that runs it
-4. **Runtime:** When the component mounts, the binding function runs once. From then on, only signal subscriptions drive DOM updates — no diffing, no reconciliation.
+   - Creates signal subscriptions for each text, attribute and style binding (for one that calls a [function of another file](#functions-of-another-file), an effect that runs it), and adds the listener of each event
+4. **Runtime:** When the component mounts, the binding function runs once. From then on, only signal subscriptions drive DOM updates, without a virtual DOM; a `repeat()` matches its rows to the items by their keys.
 
 ← [Back to Docs](README.md)

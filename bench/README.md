@@ -133,7 +133,7 @@ benchmark                  baseline      guard     vs baseline
 03_update10th1k_x16            2.00       0.90   0.45x faster
 04_select1k                    0.80       0.30   0.38x faster
 ...
-geometric mean                                        0.71x
+geometric mean                                       0.712x
 ```
 
 - **Values are medians** over the iterations, in milliseconds (memory in MB). Lower is better.

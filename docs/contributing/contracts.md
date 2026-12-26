@@ -16,7 +16,7 @@ src/contracts/
     framework-functions.ts    # FRAMEWORK_FN: html, css, signal, when, … — names the compiler and linter recognise; BIND_PROPERTIES and WHEN_STATES, the names a `bind:` and an async computed's `when()` take; OPTIMISTIC_MEMBER, the member an action's function calls on an async computed
 ```
 
-What holds the compiler and the runtime together is `RUNTIME_HELPER` and two tests:
+What holds the compiler and the runtime together is `RUNTIME_HELPER` and three tests:
 
 - The compiler emits and imports every runtime helper through `RUNTIME_HELPER` (`BIND_FN` in `src/compiler/utils/constants.ts` is the same object), from `INTERNAL_RUNTIME_SPECIFIER` (`thane/runtime`).
 - `src/runtime/internal-contract.test.ts` checks that `thane/runtime` exports a helper under every `RUNTIME_HELPER` name.
@@ -30,7 +30,7 @@ The runtime imports nothing from `src/contracts/`: the bundler does not inline o
 Compiled components and the runtime of the same Thane version agree on these calls. Pre-compiled
 components must be rebuilt with the matching version.
 
-- `__registerComponent(selector, setup, template)` / `__registerComponentLean(selector, setup, template)`
+- `__registerComponent(hostClass, setup, template)` / `__registerComponentLean(hostClass, setup, template)`
   return `{ __f(target, props?, route?) → destroy }` (the route is the router's, for the page it mounts). The factory clones `template`, lists the clone's elements
   (`querySelectorAll('*')`, before the clone is inserted, because the target may hold other nodes),
   appends the clone to `target` and calls the setup result's `__b(ctx, elements, cleanups)`. `destroy()` runs the
@@ -46,7 +46,7 @@ components must be rebuilt with the matching version.
   path from it, never by id. Inside a `when()` branch, the branch initializer reaches
   its nodes by path from the branch's first node, and a row factory from the row's element.
 - Compiled templates carry no generated id. A text binding writes the text node that follows an empty
-  comment (`<!---->`); a list's rows go before its anchor, an empty comment; a child component's host
+  comment (`<!---->`), or, in a list row where it is all its element holds, the text of that element; a list's rows go before its anchor, an empty comment; a child component's host
   element is in the template where the child was written, or, where the browser's parser would not keep
   an element there (directly in a table row, inside svg), an empty comment that the compiled code
   replaces with a host it creates.
@@ -92,10 +92,11 @@ components must be rebuilt with the matching version.
   again, one of a list row whose props read the row, or one whose props spread a value that reads a signal:
   `u(props)` mounts it again when one of them is not the value it has (`Object.is`), `d()` destroys it;
   `__sig` = `signal`; `mountComponent(component, target?, props?)`.
-- `__styles(selector, text, scope?)` adds a component's stylesheet to the page, once for a selector. The compiled
-  setup calls it where it returns `styles`: `styles: __styles('ui-card', '.ui-card .title{…}')`, with a text that the
-  build has scoped. A development build, and any build for a stylesheet it does not know whole, passes the text as it
-  is with `__scopeStyles`, which scopes it. An app without such a stylesheet does not bundle that.
+- `__styles(hostClass, text, scope?)` adds a component's stylesheet to the page, once for a host class. The compiled
+  setup calls it where it returns `styles`: `styles: __styles('_ui-card', '._ui-card .title{…}')`, with a text that
+  the build has scoped. A development build, a production build that `thane serve` rebuilds, and any build for a
+  stylesheet it does not know whole, passes the text as it is with `__scopeStyles`, which scopes it. An app without
+  such a stylesheet does not bundle that.
 - A component's `onMount` runs when its factory has bound the copy. A row goes into the document before the
   components in it are mounted, and a list's container stays there while its rows are created, so an `onMount` finds
   its element in the document. A container that holds nothing but an empty list is moved onto its own place with
@@ -135,11 +136,12 @@ components must be rebuilt with the matching version.
   - `failed`: `user.error() !== undefined && !(user._l > 1)`.
 
   In a branch of a condition on the computed's own `loading()`, `ready` and `failed` leave the `_l > 1` part out.
-  Each is an ordinary `__bindIf` over the computed's `error` and `loading` signals, with two anchors of its own.
-- `__opt() → (computed, next) => void`: the optimistic values of one call of an action
+  Each is an ordinary `__bindIf` over the computed's `error` and `loading` signals (`failed` over `error` alone), with
+  two anchors of its own.
+- `__opt() → (computed, next, options?) => void`: the optimistic values of one call of an action
   ([Actions](../api-reference.md#actions)). The compiled function of an action takes it before anything else of
-  it runs, `const _o = __opt();` (`_o1`… where the file writes `_o`), and each `user.optimistic(next)` written in
-  that function, at any depth, is `_o(user, next)`. `action()` sets the call that is starting around the start of
+  it runs, `const _o = __opt();` (`_o1`… where the file writes `_o`), and each `user.optimistic(next, options?)`
+  written in that function, at any depth, is `_o(user, next, options?)`. `action()` sets the call that is starting around the start of
   its function, which is where `__opt()` finds it; the call ends its values when the function throws (they are
   removed) or returns (each computed reloads, and they are removed when its next value is written). Only a
   function with an `optimistic()` takes it: `action()` is the public function, and is not rewritten. An async
@@ -160,7 +162,7 @@ Keep in `src/contracts/` only what binds the compiler to the runtime, or what bo
 
 When a change touches compiler ↔ runtime coupling:
 
-1. **A new helper** goes into `RUNTIME_HELPER`, is exported from `src/runtime/internal.ts` (`thane/runtime`), and is added to `internal-contract.test.ts`. One that only a development build calls goes into `HOT_RUNTIME_HELPER` and `src/runtime/hot-exports.ts` instead: a line added to a file that production bundles hold changes the names the bundler's minifier picks in every built app, even when the line itself is left out.
+1. **A new helper** goes into `RUNTIME_HELPER`, is exported from `src/runtime/internal.ts` (`thane/runtime`), and is added to the list of `thane/runtime` in `scripts/check-exports.ts`. One that only a development build calls goes into `HOT_RUNTIME_HELPER` and `src/runtime/hot-exports.ts` instead: a line added to a file that production bundles hold changes the names the bundler's minifier picks in every built app, even when the line itself is left out.
 2. **The compiler emits it through `RUNTIME_HELPER`**, never as a string literal of its own, so that the import list and the conformance tests see it.
 3. **A change to a helper's signature or to the markup of compiled templates** changes the compiled-output contract. Change the compiler and the runtime in the same commit, update this page, and add a "Breaking" line to the CHANGELOG: components compiled by an earlier version must be rebuilt.
 4. **Run the checks** that cover the contract:

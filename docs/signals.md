@@ -219,8 +219,9 @@ export const loaded = computed(async (abort) => (await api.items(abort)).map((it
 ```
 
 The same holds for anything else whose identity matters, such as an object that a later write changes in place: a
-computed gives values, worked out from signals. The build reads the computed's own function: a signal made in a
-function that it calls is made again all the same, and is not reported.
+computed gives values, worked out from signals. The build follows a function that the computed calls one call
+deep, into another file of the app too, unless that function keeps what it makes and gives it again. A signal made
+two calls deep, or in a package, is made again all the same, and is not reported.
 
 ### A Computed Reads What Is Declared Before It
 
@@ -510,7 +511,7 @@ batch(() => {
 Key behaviors:
 
 - Signal values are updated **immediately** inside the batch — reads see the new value right away.
-- Notifications are **deferred** until the outermost batch ends. Each changed signal is then notified **once**, with its final value, in the order the signals were first set. An effect that reads several of them runs once, with the final values ([When an Effect Runs Again](#when-an-effect-runs-again)), and a `computed` over several of them notifies once.
+- Notifications are **deferred** until the outermost batch ends. Each changed signal is then notified **once**, with its final value, in the order the signals were first set. An effect that reads several of them runs once, with the final values ([When an Effect Runs Again](#when-an-effect-runs-again)), and a `computed` over several of them notifies once, or once for each of them where it gives a new array or object every time.
 - Batches **nest** — only the outermost batch triggers notifications.
 - A `batch()` called inside a subscriber notifies its signals, and any signal the cascade set before it, before it returns. The follow-up writes their subscribers make wait, like any write inside a subscriber, until the outer notification has finished.
 - A `computed` read inside the batch function returns the value its sources give it now (see [Computed Signals](#computed-signals)).

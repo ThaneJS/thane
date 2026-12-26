@@ -368,7 +368,7 @@ is left in it. Two rules keep that from removing anything else:
   emptied when `--empty-out-dir` is written on the command line: `"emptyOutDir": true` in the config file is the
   default, and does not reach outside the project.
 
-`thane dev` empties the folder before its first build only.
+`thane dev` and `thane serve` empty the folder before their first build only.
 
 ### The Public Folder
 
@@ -486,7 +486,7 @@ The `commands` object lets you set different options for each CLI command (`buil
 
 ## Environment Variables
 
-Environment variables prefixed with `THANE_` (or your custom `--env-prefix`) are automatically injected as compile-time constants. An empty prefix is refused: every variable of the machine that builds, its keys and tokens among them, would be readable by the bundle.
+Environment variables prefixed with `THANE_` (or your custom `--env-prefix`) are automatically injected as compile-time constants. `THANE_BROWSER`, which names the browser for `--prerender`, is not. An empty prefix is refused: every variable of the machine that builds, its keys and tokens among them, would be readable by the bundle.
 
 ```bash
 THANE_API_URL=https://api.example.com thane build

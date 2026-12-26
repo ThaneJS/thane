@@ -30,7 +30,7 @@ A route that shows a page consists of:
 
 A route that sends its path elsewhere has `redirectTo` alone ([Redirects and Guards](#redirects-and-guards)).
 
-The `notFound` route is **required** — it renders when no other route matches. An `error` route is optional: it renders when a page cannot be shown (see [The Error Route](#the-error-route)). `loading` is optional too: it says what shows while a page is on its way (see [While a Page Is on Its Way](#while-a-page-is-on-its-way)). Each of the three is one for the whole app. Any other key is a path, which starts with `/`. Route patterns starting with `/:param` (root-level parameters) are refused, by the types and when `defineRoutes()` runs.
+The `notFound` route is **required** — it renders when no other route matches. An `error` route is optional: it renders when a page cannot be shown (see [The Error Route](#the-error-route)). `loading` is optional too: it says what shows while a page is on its way (see [While a Page Is on Its Way](#while-a-page-is-on-its-way)). Each of the three is one for the whole app. Any other key is a path, which starts with `/`. Route patterns starting with `/:param` (root-level parameters) are refused, by the types and, in a development build, when `defineRoutes()` runs.
 
 ## Mounting
 
@@ -249,7 +249,8 @@ const Routes = defineRoutes({
   It may be async; a navigation started while it runs wins, as for a slow chunk. One that throws, or whose promise
   rejects (the session could not be read), lets no one in: the `error` route is shown, with `route.error`.
 - Both paths are typed as `RoutePaths`: a path that is no route is a type error.
-- A loop of redirects stops after 10 in a row, with an error in the console.
+- A loop of redirects stops after 10 in a row, with an error in the console. (A production build leaves `console.*`
+  calls out, this one too, unless it is built with `--no-drop-console`.)
 
 A production build leaves this step out of the router when no route has `canEnter` or `redirectTo` (the build
 reads the route table); an app that uses them pays about 400 B raw, 150 B gzipped.
@@ -565,7 +566,7 @@ name (a built-in type, an imported one, or one the routes file exports), or `set
 - **With `--prerender`**, each of those pages also holds the content the app shows on its route, and the styles
   that content needs: see [Prerendering](cli.md#prerendering).
 - **Size.** The head renderer is about 1 KB gzipped. A production build leaves it out when the routes use no
-  field but `title` and nothing calls `setMeta()`.
+  field but `title`, `defineRoutes()` is given no second argument, and nothing calls `setMeta()`.
 
 ## Code Splitting
 
@@ -581,7 +582,7 @@ const Routes = defineRoutes({
 
 A loader picks the page from its module by the name it is exported under: `.then((m) => m.HomePage)`. That is the
 one form. A loader that gives the module itself, `() => import('./pages/home.js')`, is a type error whose message
-shows it, and a page has no default export ([THANE409](lint-rules.md#thane409)).
+shows it, and a page has no default export ([THANE400](lint-rules.md#thane400)).
 
 For eager loading (bundled with the main chunk), pass the page or the component directly:
 
@@ -602,8 +603,8 @@ round trip. A production build takes the steps out: every page it writes lists t
 it can draw, ahead of the entry's `<script>`, and the browser fetches them all at once:
 
 ```html
-<link rel="modulepreload" href="/about-75tj0c7h.js">
 <link rel="modulepreload" href="/main-wnf35gm1.js">
+<link rel="modulepreload" href="/about-75tj0c7h.js">
 <script type="module" src="/main-4mxt9xdw.js"></script>
 ```
 
@@ -630,7 +631,7 @@ The URL and `currentPath()` change as soon as a navigation starts, so an active 
 - **A newer navigation cancels an older one.** If the user clicks another link while a chunk is still loading, only the latest page mounts; the overtaken one never appears.
 - **Going back to the page on screen keeps it.** If the user returns (back button, or the same link) before the next page has arrived, the load is cancelled and the current page is not re-created, so its state survives.
 - **A page's own data is waited for as its chunk is**, when it [loads it](#loading-a-pages-data): the page on screen stays, and a newer navigation aborts the load.
-- **A chunk that fails to load**, a load of a page's data that throws, a loader that gives no page, a guard or a `meta` function that throws, or a page component that throws while it mounts, is reported with `console.error`, and the error route is shown in its place (the outlet is left empty without one). The router stays usable and other pages still load. Browsers remember a failed module import for the life of the document, so that one page needs a reload to recover.
+- **A chunk that fails to load**, a load of a page's data that throws, a loader that gives no page, a guard or a `meta` function that throws, or a page component that throws while it mounts, is reported with `console.error` (which a production build leaves out unless it is built with `--no-drop-console`), and the error route is shown in its place (the outlet is left empty without one). The router stays usable and other pages still load. Browsers remember a failed module import for the life of the document, so that one page needs a reload to recover.
 
 ### While a Page Is on Its Way
 

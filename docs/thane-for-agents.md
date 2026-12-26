@@ -26,7 +26,8 @@ What is in it:
   a list with its filter in the address, a page by id with its own title, a page for what is not found and one for
   what failed, a shell and `main.ts`, and a sentence for what they have no use for, so that every export, every kind
   of binding, both directives and every event modifier is written in the guide. An agent copies the form nearest to
-  what it needs. The guide says why in its second paragraph: another form is most likely a build error.
+  what it needs. The guide says in its second paragraph that it is the manual, and that the
+  package's README, types and source add nothing an app needs.
 - **How it behaves** where an agent would otherwise read Thane's source: when a load runs, when a page is mounted
   again, which styles reach where.
 - **How to start, run, build and publish a project,** with npm alone too: its files and scripts, `thane serve --prod`

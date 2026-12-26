@@ -58,7 +58,8 @@ styles: css`
 
 ### A Component From Outside
 
-A parent or a global stylesheet addresses a component by its element:
+A parent or a global stylesheet addresses a component by its element. One that is a whole row of a list stands in a
+`<div>`, which such a rule does not reach: write that row as `<li>${UiCard({ item })}</li>`.
 
 ```typescript
 export const Dashboard = defineComponent(() => ({

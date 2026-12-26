@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/thane-logo.svg" alt="Thane logo" width="120" height="120" />
+<img src="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/thane-logo.svg" alt="Thane logo" width="120" />
 
 # Thane
 

@@ -224,7 +224,7 @@ others have that Thane does not.
 ## ReactiveScript's Rejected Programs
 
 What Thane does with the programs that ReactiveScript's checker refuses, about writes and async values: 75
-programs, each ported and built, and run when it builds.
+programs, of which 59 can be written in Thane. Each of those is ported and built, and run when it builds.
 
 **→ [ReactiveScript's Rejected Programs, in Thane](benchmarks/reactivescript-scenarios.md)**
 

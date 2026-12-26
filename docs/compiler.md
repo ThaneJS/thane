@@ -25,7 +25,7 @@ Output (dist/)
 ```
 
 - **Type Checker.** At the start of every build it generates the hidden type files in `.thane/types` (the `.css` declarations and the route types) and then type-checks the project with its own `tsconfig.json`, with each template value typed for its position: a handler for its event, content and attribute values, refs and `bind:` signals ([Templates](templates.md#what-a--takes)). The bundler waits for it. A type error fails the build, unless `--no-strict-type-check` makes type errors warnings; a computed called with an argument is a build error of its own ([THANE419](lint-rules.md#thane419)), reported in place of the type error, and so is a signal put where its value was meant, `${count}` or `when(open, …)` ([THANE414](lint-rules.md#thane414)). A project without a `tsconfig.json` ([THANE200](lint-rules.md#thane200)) and a source the check did not read ([THANE203](lint-rules.md#thane203)) stop the build either way. Its parse of each source is the one the rest of the build reads, and under `thane dev` every parse of a file that has not changed is kept for the next rebuild. Its program stays until the build ends: the linter and the component compiler ask it what a called name is (a signal, a `computed`, a function), for the build's hot updates too.
-- **Thane Linter.** Runs the lint rules on each `.ts` file that defines a component or calls `mount()`, the rules about a template on every file that holds one, THANE413 on every file that imports `thane` or `thane/router`, and the rules about computeds, effects, actions and promises on every file that has one: a store, and a module of fragments, is checked like a component. The rules that ask where something is used (THANE420, THANE421) read the uses of every file from the type check. An error stops that file; warnings are printed.
+- **Thane Linter.** Runs the lint rules on each `.ts` file that defines a component or calls `mount()`, the rules about a template on every file that holds one, THANE413 on every file that imports `thane` or `thane/router`, and the rules about computeds, effects, actions and promises on every file that has one: a store, and a module of fragments, is checked like a component. The rules that ask where something is used (THANE420, THANE421, THANE436) read the uses of every file from the type check. An error stops that file; warnings are printed.
 - **Component Compiler** (log tag `component-compiler`). For each `.ts` file that holds an `html` template it replaces child component calls with anchors, compiles the component (see [Template Compilation](#template-compilation)), compiles its `css` templates and removes the `html` tags. A module that holds only `css` templates has them compiled too. In a file without templates that calls `mount(App)` once (usually the entry file), with a component it can name and no routes, it rewrites the call to a direct mount that leaves the router out of the bundle (not with `--prerender`, where `mount()` takes the page's content over). A component it cannot compile fails the build with the error, once. In any file, a store module among them, it compiles each async computed, `computed(async (signal) => …)`, so that the run is followed across each `await` ([Async Computeds](api-reference.md#async-computeds)). And the function of each action that shows an optimistic value: `user.optimistic(next)` in the function given to `action()` becomes `_o(user, next)`, and the function starts with `const _o = __opt();`, which is the optimistic values of that call of the action ([Actions](api-reference.md#actions)). An `optimistic()` written anywhere else is a build error ([THANE425](lint-rules.md#thane425)).
 - **Global CSS Bundler.** Loads every imported `.css` file, applies the same stylesheet transforms as `css` templates, and exports the result as a string. A stylesheet that cannot be read fails the build.
 - **Minification.** In production builds, decides before anything is compiled which component selectors can be shortened (see [Selector minification](#selector-minification)).
@@ -33,7 +33,7 @@ Output (dist/)
 
 Bun's bundler itself compiles the TypeScript, bundles, tree-shakes and, in production builds, minifies the JavaScript.
 
-[`thane check`](cli.md#thane-check) runs the first four plugins over the same files and writes nothing: it collects what they report, and a file with an error does not end it.
+[`thane check`](cli.md#thane-check) runs the first four plugins over the same files and writes nothing into the output folder: it collects what they report, and a file with an error does not end it.
 
 ## Template Compilation
 
@@ -55,7 +55,7 @@ export const Counter = defineComponent(() => {
 const __tpl = __T(`<button>Clicks: <!---->0<!----></button>`);
 
 // 2. Component registration with binding function
-export const Counter = __registerComponentLean('counter', () => {
+export const Counter = __registerComponentLean('_counter', () => {
   const count = signal(0);
   return ({
     // _ns: the clone's elements in document order, listed before it is inserted
@@ -79,7 +79,7 @@ Key points:
 - A binding writes its value as it starts, except a value the template already holds. Here the template says `0`, and nothing in the setup can have written `count` before the bindings start, so the code has no `_b0.data = count()`. The compiler leaves the write out only when the setup's text shows that: the signal is a `const` of the setup with a literal value, and every use of its name is a read (`count()`), or is in the template, in a function of the returned object (`onMount`), or in a function of the setup that is named only in those places. Anything else keeps the write: a signal the setup writes, passes on, keeps under another name or subscribes to, a handler the setup also calls or hands on, a module's signal, a `when()` branch and a list row (made later, when the signal may have changed), and `thane dev`, which gives a signal the value it had before a hot update.
 - The compiler knows the shape of the DOM the browser builds from the template, so every bound element, text node and directive anchor is reached by a short path of DOM properties (`firstElementChild`, `nextSibling`, …) from the elements of the clone. Nothing is looked up by id or searched for at runtime, and compiled templates carry no generated ids.
 - Each signal gets a direct subscription to the exact DOM node it affects — no diffing.
-- What a binding subscribes to is decided here, from the calls in its expression. A signal or a function the file declares is read from the source. Any other call is what the type check says it is: a signal or a `computed` (`price()` from a store, `cart.count()`, `form.name()`) is subscribed to, a function of the language (`title.trim()`) reads no signal, and any other function, or a signal reached through a value that can change, makes the binding an effect that follows what is read as it runs (`__track`). [Signals, Functions and Their Types](templates.md#signals-functions-and-their-types) has the rules, and what happens without a type check.
+- What a binding subscribes to is decided here, from the calls in its expression. A signal or a function the file declares is read from the source. Any other call is what the type check says it is: a signal or a `computed` (`price()` from a store, `cart.count()`, `form.name()`) is subscribed to, a function of the language (`title.trim()`) reads no signal, and any other function, or a signal reached through a value that can change, makes the binding an effect that follows what is read as it runs (`__track`). [Signals, Functions and Their Types](templates.md#signals-functions-and-their-types) has the rules.
 - A child's props are decided the same way, prop by prop. One whose value reads a signal is passed as a getter, with the signals it reads beside it under a hidden key: `Label({ label: count() > 5 ? 'big' : 'small' })` compiles to `Label.__f(host, { get label() { return count() > 5 ? 'big' : 'small'; }, [__pk]: count })`. In the child, a binding that reads a prop (`${props.label}`) subscribes to what is under that key. A prop that is followed as it runs, or that reads the item of a list row, is kept in a signal of the parent's, which an effect writes. A prop that reads no signal compiles as written. See [Props That Read a Signal](components.md#props-that-read-a-signal).
 
 A template whose markup the browser would rebuild differently from how it is written (text directly in a `<table>`, an `<a>` inside another `<a>`, non-option content in a `<select>`) is reported as THANE009 when a binding needs a position inside it. So is a template that ends inside a tag, a quoted value or a comment: a missing `>`, closing quote or `-->`.
@@ -107,20 +107,21 @@ A branch sits between two empty comments, `start` and `end`; the two branches of
 
 ## Component Registration
 
-The compiler emits one of two registration functions depending on what the component uses:
+The compiler emits one of three registration functions depending on what the component uses:
 
 | Function                  | When emitted                                    |
 | :------------------------ | :---------------------------------------------- |
 | `__registerComponent`     | Component has lifecycle hooks, or its setup may create what the component owns: a `computed()`, a `linked()`, an `effect()`, an `onCleanup()`, or a call to a function that may create one |
 | `__registerComponentLean` | None of those — minimal overhead                |
+| `__registerPage`          | A page that loads its data, `definePage(pattern, load, setup)`: it takes the load before the setup, and registers the rest as `__registerComponent` does |
 
-The lean variant (`__registerComponentLean`) leaves out the ownership code when no component of the app needs it. The runtime `defineComponent` only throws: every call is compiled into a registration, so one that runs means a component the compiler did not compile. A page's `definePage('/users/:id', setup)` is compiled into the same registrations: the pattern is for the types alone, and the selector derived from the page's name is written in its place, so a page costs what a component of its name and setup costs.
+The lean variant (`__registerComponentLean`) leaves out the ownership code when no component of the app needs it. The runtime `defineComponent` only throws: every call is compiled into a registration, so one that runs means a component the compiler did not compile. A page's `definePage('/users/:id', setup)` is compiled into the same registrations: the pattern is for the types alone, and the class of its host, made from the page's name, is written in its place, so a page costs what a component of its name and setup costs.
 
 Compiled components import these helpers from `thane/runtime`, the compiler's own entry. Applications never import it.
 
 ## Child Components
 
-A call to a known component inside a template, `${Card({ title })}`, is replaced at build time by the child's host element (`<card>`, or the selector with a hyphen after it when it is the name of an element of HTML: `<dialog->` for a component declared as `Dialog`), and the parent's binding function mounts the child into it. Where the browser's parser would not keep an element in that place (directly in a table row, inside `<svg>`), a comment stands there instead and the child's host replaces it at mount.
+A call to a known component inside a template, `${Card({ title })}`, is replaced at build time by the child's host element (`<card>`, or the selector with a hyphen after it when it is the name of an element of HTML: `<dialog->` for a component declared as `Dialog`), and the parent's binding function mounts the child into it. Where the browser's parser would not keep an element in that place (directly in a table row, inside a `<select>`), a comment stands there instead and the child's host replaces it at mount.
 
 A call is matched to the component the file declares under that name, or imports under it (following re-exports and the tsconfig's `paths`). A file can declare several components; each is compiled on its own.
 
@@ -178,7 +179,7 @@ A production build minifies three kinds of text, each by the tool that knows its
 | `index.html`                                  | the compiler | where it writes the page                |
 | Stylesheets (`css` templates, `.css` imports) | the compiler | where it reads the template or the file |
 
-**Thane never edits emitted JavaScript.** The output files are not read back, searched or patched, so nothing Thane does can change a library, whatever the library contains and however the bundle is split. A stylesheet is minified at the one point where the compiler holds it as CSS, not recognised afterwards by what a string looks like. A component's template is not minified on its own: development and production builds emit the same one, without the layout and the comments of your file, and with its tags as short as they can be written.
+**Thane never edits emitted JavaScript.** The output files are not searched or patched (an entry gets its hash in its name, and the comment at its end the new name of its source map), so nothing Thane does can change a library, whatever the library contains and however the bundle is split. A stylesheet is minified at the one point where the compiler holds it as CSS, not recognised afterwards by what a string looks like. A component's template is not minified on its own: development and production builds emit the same one, without the layout and the comments of your file, and with its tags as short as they can be written.
 
 In a `css` template the substitutions are located by the TypeScript parser and carried over untouched, and the literal text keeps its escape sequences exactly as written (`content: "\\201C"`). In a template and in `index.html`, `<pre>`, `<textarea>`, `<script>` and `<style>` content is carried through as written, and whitespace elsewhere follows one rule (see [Templates](templates.md#whitespace)).
 
@@ -217,9 +218,6 @@ The compiler is designed for aggressive tree-shaking:
   (`key: 'id'`, or `(item) => item.id`, which is read as one). The build reads the lists of the modules the entry
   reaches before it starts. A production build that `thane serve` rebuilds keeps both, since a change may add a list
   that needs them
-- What lets the `onMount` of a component in a list's row wait until the row is in the document is left out of a
-  production build of an app without a `repeat()` or without an `onMount`, by the same read. `thane serve --prod`
-  keeps it
 - The parts of the router an app's routes do not use are left out of a production build the same way: the guard
   and redirect step without a `canEnter` or a `redirectTo`, the head renderer when the routes set no head field but
   `title`, typed search values without a `search` schema, link handling without a plain `<a href>`, the wait

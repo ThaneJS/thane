@@ -344,7 +344,7 @@ bun bench/defects/harness/sizes.ts
 
 |                  | React 19 | Solid 2.0 | ReactiveScript | Svelte 5 |  Thane |
 | :--------------- | -------: | --------: | -------------: | -------: | -----: |
-| Minified         | 213.3 KB |   28.0 KB |       125.4 KB |  28.1 KB | 1.7 KB |
+| Minified         | 213.3 KB |   28.0 KB |       125.4 KB |  28.1 KB | 1.5 KB |
 | Minified, gzip   |  66.0 KB |   11.4 KB |        46.0 KB |  11.2 KB | 0.9 KB |
 | Minified, Brotli |  56.7 KB |   10.5 KB |        41.5 KB |  10.1 KB | 0.8 KB |
 
@@ -353,9 +353,9 @@ or follows something:
 
 | App       | React 19 | Solid 2.0 | ReactiveScript |  Thane |
 | :-------- | -------: | --------: | -------------: | -----: |
-| catalogue |  67.0 KB |   23.4 KB |        50.2 KB | 5.9 KB |
-| cart      |  67.3 KB |   34.9 KB |        50.1 KB | 5.6 KB |
-| stock     |  66.9 KB |   22.8 KB |        49.9 KB | 5.4 KB |
+| catalogue |  67.0 KB |   23.4 KB |        50.2 KB | 5.2 KB |
+| cart      |  67.3 KB |   34.9 KB |        50.1 KB | 4.9 KB |
+| stock     |  66.9 KB |   22.8 KB |        49.9 KB | 4.7 KB |
 
 How they were built, and what is in them:
 
@@ -380,7 +380,7 @@ What the figures show:
 - **Svelte 5's counter is the size of Solid 2.0's.** Svelte is not an arm of the benchmark, so there is no larger
   app of it here.
 - **Thane ships what the app uses.** A counter is 0.9 KB, and each of the three apps, with its async computeds,
-  its lists and conditionals and its own code, between 5 and 6 KB. What an app does not import is not in its
+  its lists and conditionals and its own code, about 5 KB. What an app does not import is not in its
   bundle.
 - **TSRX has no size of its own.** It compiles to another framework, with a runtime package of its own for each
   target (`@tsrx/react-runtime` and the like [TSRX-G]): what ships is the target and that. It was not measured
@@ -509,7 +509,7 @@ expressed using the target's own lazy-loading primitive" [TSRX-F].
 ## The Numbers
 
 **ReactiveScript's rejected programs.** 75 programs about writes and async values that ReactiveScript's checker
-refuses, each written in Thane and built
+refuses, each that has an equivalent written in Thane and built
 ([the page](benchmarks/reactivescript-scenarios.md)):
 
 | What Thane does with it | Programs |

@@ -136,7 +136,7 @@ export const TodoList = defineComponent<{ heading: string; footer?: Fragment }>(
 In a template:
 
 - Content `${…}` takes text, a number, a template, a child component call, `when()` or `repeat()`. A ternary or `??`
-  of text is a value; `c && 'text'` shows `false`.
+  of text is a value; `c && 'text'` is refused.
 - `name=${…}` binds an attribute (`null` or `undefined` leaves it out; `disabled` and such take a
   boolean), `class:name=${condition}` toggles a class, and `bind:value` takes a `Signal<string>` itself,
   `bind:checked` a `Signal<boolean>`.
@@ -328,9 +328,10 @@ How it behaves, which Thane's own tests cover in three browsers (test what the a
 - **Routes.** A new path or query loads and mounts its page again; a new hash does not. A page starts at its top or at
   the address's `#id`; back and forward restore the scroll. The shell shows before a page has loaded: a
   `min-height` on `main` keeps the footer still. A path starts with a fixed part: `/:slug` alone is refused.
-- **Styles.** A component renders in an element of its own, `<todo-list>`, inline until its `:host` has a `display`.
+- **Styles.** A component renders in its own element, `<todo-list>`, inline until its `:host` has a `display` (a whole
+  `repeat()` row: a `<div>`).
   A parent's CSS addresses it as `todo-list`. Its rules reach the components
-  inside it, so the shell's reach every page: write those as `nav > a`, or with a class no page has. The document's are `registerGlobalStyles(tokens, base)`, each a `css` text or an imported `.css` file.
+  inside it, so the shell's reach every page: write those as `nav > a`, or with a class no page has. The document's are `registerGlobalStyles(tokens, base)`, `css` texts or imported `.css` files.
 - **A component that mounts itself** has its type written out: `const Tree: Component<{ nodes: Node[] }> =
   defineComponent<{ nodes: Node[] }>(…)`.
 
@@ -395,7 +396,7 @@ An address known only when the server starts: `<meta name="api" content="">` in 
 
 ## `thane check`
 
-`thane check` (`bun run check`) prints build and type errors, each with a `fix:` line that says what to write. Work is
+`thane check` (`bun run check`) prints type errors, and build errors with a `fix:` line saying what to write. Work is
 done at `Check passed.` What it refuses most:
 
 - THANE006 another framework's name (`className`, `onClick`, `key`, `ref`, `:src`, `v-if`): `class`, `@click`, `{ key: 'id' }`, `${input}`, `src`, `when()`.
