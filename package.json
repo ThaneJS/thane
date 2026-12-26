@@ -15,7 +15,7 @@
     "frontend",
     "light-dom"
   ],
-  "homepage": "https://github.com/thanejs/thane#readme",
+  "homepage": "https://thanejs.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/thanejs/thane.git"
