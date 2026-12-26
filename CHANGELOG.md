@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+The build refuses a mistake in list rows that 0.3.0 let through, and every page of the documentation has been compared with the code. An app that builds with 0.3.1 is the app 0.3.0 built.
+
+### Fixed
+
+- **A list row with markup that the browser rebuilds is a build error,** as the same markup is anywhere else: `<li><p>Note<div>${item.text}</div></p></li>`, where the browser ends the `<p>` before the `<div>`. A row built when each of its bindings was an attribute, an event or all that its element holds, and the page then failed with an error on its first row ([THANE009](docs/lint-rules.md#thane009)).
+
+### Changed
+
+- **The documentation says what the code does,** in about fifty places where it did not. Those an app may have gone by: a component that is a whole row of a list stands in a `<div>`, not in an element of its own name ([Styling](docs/styling.md#a-component-from-outside)); a project without a `tsconfig.json` does not build ([Templates](docs/templates.md#signals-functions-and-their-types)); a production build leaves out the router's messages in the console with every other `console.*` call ([Routing](docs/routing.md)); and a signal made in a function that a computed calls is reported, one call deep ([Signals](docs/signals.md#a-computed-makes-no-signals)).
+- **The guide for agents, `AGENTS.md`,** says that `${open() && 'text'}` is refused, and which errors come with a `fix:` line.
+- **The package's homepage is [thanejs.dev](https://thanejs.dev),** and the README has the new logo and Thane's place in js-framework-benchmark.
+
 ## [0.3.0] - 2026-12-27
 
 Everything here is measured from 0.2.0: what an app has to change, what is new, and what was wrong in 0.2.0 and is right now.
@@ -172,7 +186,7 @@ A production build leaves out the parts of the router that an app does not use.
 
 #### The command line
 
-- **`thane check`** runs the type check, the lint rules and the template compiler, writes nothing, and ends with `Check passed.` or a count of the errors. `--json` prints one object for each diagnostic ([thane check](docs/cli.md#thane-check)).
+- **`thane check`** runs the type check, the lint rules and the template compiler, writes nothing into the output folder, and ends with `Check passed.` or a count of the errors. `--json` prints one object for each diagnostic ([thane check](docs/cli.md#thane-check)).
 - **`thane init my-app`** makes a project, and **`thane generate component user-card`** a component. `thane/tsconfig.json` holds the options a project needs.
 - **`thane dev` updates the open page in place.** A changed component is swapped and its signals keep their values, and so do a changed store, helper and stylesheet. 0.2.0 built again and left the page as it was.
 - **`thane build --prod --prerender`** opens each page in a Chrome, Edge or Chromium of the machine and writes what it shows into the page, so it is on screen before the script is, and can be read without JavaScript ([Prerendering](docs/cli.md#prerendering)).
