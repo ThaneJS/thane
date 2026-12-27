@@ -125,6 +125,7 @@ const KEPT: Record<string, EntrySurface> = {
       '__pf',
       '__pk',
       '__rc',
+      '__re',
       '__registerComponent',
       '__registerComponentLean',
       '__registerPage',

@@ -1,4 +1,4 @@
-# What `bun run verify` checks, on each pull request and on each push to master
+# What `bun run verify` checks, and what the package exports, on each pull request and on each push to master
 name: CI
 
 on:
@@ -27,5 +27,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # The release runs it too: what it finds is found before a version has its tag
+      - run: bun run check:exports
       - run: bun run playwright install --with-deps
       - run: bun run verify

@@ -92,6 +92,11 @@ components must be rebuilt with the matching version.
   again, one of a list row whose props read the row, or one whose props spread a value that reads a signal:
   `u(props)` mounts it again when one of them is not the value it has (`Object.is`), `d()` destroys it;
   `__sig` = `signal`; `mountComponent(component, target?, props?)`.
+- `__re(tag, hostClass) → element` makes the element of a component that is a whole row of a list,
+  `(card) => UiCard({ card })`: compiled code calls it once for the list's template, and each row is a `cloneNode()`
+  of what it gives. The element has the classes `__row` and `hostClass`, so the factory adds none when it finds
+  exactly these two, and `:where(.__row:not([hidden]))` makes a row a block, at no specificity. A row that calls a
+  component the file knows only as a value stands in a `<div>`, and the factory gives it the class.
 - `__styles(hostClass, text, scope?)` adds a component's stylesheet to the page, once for a host class. The compiled
   setup calls it where it returns `styles`: `styles: __styles('_ui-card', '._ui-card .title{…}')`, with a text that
   the build has scoped. A development build, a production build that `thane serve` rebuilds, and any build for a
