@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+A component that is a whole row of a list stands in its own element, as it does everywhere else. An app without such a list is the app that 0.3.1 built.
+
+### Breaking
+
+- **A row that is a component is mounted in the component's element, not in a `<div>`:** `repeat(cards(), (card) => UiCard({ card }))` makes `<ui-card>` rows, and a parent's or a global stylesheet reaches them with `ui-card { … }` ([Styling](docs/styling.md#a-component-from-outside)). Two things to look for in an app that has such a list:
+  - A rule or a script that found the rows as `div` (`.list > div`) names the component's element now (`.list > ui-card`).
+  - A rule for `ui-card` in a parent's or a global stylesheet applies to the rows as well.
+
+  A row is still a block, one below the other, where the same component elsewhere is inline; the component's `:host { display: … }` or a rule of its parent's changes it.
+
+  A row that calls a component held in a value, as in `const Row = props.row`, still stands in a `<div>`: the build does not know its name.
+
+### Performance
+
+- **A list whose rows are components runs about 10% less script when it adds 1,000 rows** (Chrome 159). To create, replace, update, move and clear them takes the time it took. An app that has such a list grows by about 190 bytes, before compression.
+
 ## [0.3.1] - 2026-12-27
 
 The build refuses a mistake in list rows that 0.3.0 let through, and every page of the documentation has been compared with the code. An app that builds with 0.3.1 is the app 0.3.0 built.

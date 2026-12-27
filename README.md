@@ -138,7 +138,7 @@ operations it takes 1.03 times as long as the fastest result of each, as the ben
 three above it, two of them plain JavaScript, are marked there as using manual DOM manipulations, and Thane is not. The
 chart shows each framework's fastest entry without an added library.
 
-The entry measured is Thane 0.2.0, and 0.3 is level with it in speed.
+The entry measured is Thane 0.2.0, and 0.4 is level with it in speed.
 [The latest results](https://krausest.github.io/js-framework-benchmark/current.html) are a preview of the next official
 ones.
 
