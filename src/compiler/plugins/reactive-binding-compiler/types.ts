@@ -29,6 +29,12 @@ export interface ChildCall {
   follows?: string[];
 }
 
+/** A row that is a component call, `(item) => Card({ item })` */
+export interface ComponentRow extends ChildCall {
+  /** The component's selector; undefined for one that the file knows only as a value, such as `const Row = props.row` */
+  selector?: string | undefined;
+}
+
 /**
  * A child component mounted where its template calls it (`${Card({…})}`), or a fragment imported from another
  * module mounted where its template uses it. The binding compiler gives it a placeholder, `<!--b0.-->`, as
@@ -175,7 +181,7 @@ export interface RepeatBlock extends Directives {
   /** The list stands in an `<svg>` or a `<math>` */
   foreign: ForeignRoot | undefined;
   /** A row that is a component call */
-  componentRow?: ChildCall | undefined;
+  componentRow?: ComponentRow | undefined;
   emptyTemplate?: string | undefined; // HTML template shown when list is empty
   trackByFn?: string | undefined; // Custom trackBy function source: the row's key (its property name for `(x) => x.prop`)
   itemBindings: ItemBinding[]; // Bindings inside item template that reference item/index

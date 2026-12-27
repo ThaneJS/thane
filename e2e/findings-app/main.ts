@@ -28,7 +28,7 @@ import { ActionsProbe } from './probes/actions.js';
 import { FailureShownLate } from './probes/failure-shown-late.js';
 import { FindingsRowMounts } from './probes/row-mounts.js';
 import { FindingsClassNamedLikeComponent } from './probes/class-named-like-component.js';
-import { FindingsNamedLikeElements } from './probes/named-like-elements.js';
+import { FindingsComponentRowElement, FindingsNamedLikeElements } from './probes/named-like-elements.js';
 import { FindingsOptionalFunctionProp } from './probes/optional-function-prop.js';
 
 const probes: Record<string, Component<any>> = {
@@ -53,6 +53,7 @@ const probes: Record<string, Component<any>> = {
   failureShownLate: FailureShownLate,
   rowMounts: FindingsRowMounts,
   namedLikeElements: FindingsNamedLikeElements,
+  componentRowElement: FindingsComponentRowElement,
   classNamedLikeComponent: FindingsClassNamedLikeComponent,
   optionalFunctionProp: FindingsOptionalFunctionProp,
 };

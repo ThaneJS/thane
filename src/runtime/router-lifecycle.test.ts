@@ -1130,7 +1130,7 @@ describe('route context', () => {
       },
       tpl,
     );
-    ref.__f({ classList: { add() {} }, append() {} } as any);
+    ref.__f({ className: '', classList: { add() {} }, append() {} } as any);
     expect(seen.ctx.route).toBeUndefined();
   });
 

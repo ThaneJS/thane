@@ -33,6 +33,8 @@ export const RUNTIME_HELPER = {
   REGISTER_COMPONENT_LEAN: '__registerComponentLean',
   REGISTER_PAGE: '__registerPage',
   ROW_CHILD: '__rc',
+  /** The element that each row of a list copies when its rows are a component: takes its name and the component's class */
+  ROW_ELEMENT: '__re',
   MOUNT_FRAGMENT: '__mf',
   SIGNAL: '__sig',
   MOUNT_COMPONENT: 'mountComponent',

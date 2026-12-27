@@ -175,6 +175,8 @@ export const buildDefines = (
     __THANE_ROW_INDEX__: String(lists?.rowIndex ?? true),
     // The lists' code for a key function, left out when every list's key is a property's name
     __THANE_KEY_FUNCTIONS__: String(lists?.keyFunctions ?? true),
+    // What a component does to stand in a row of its own, left out when every row is a template
+    __THANE_COMPONENT_ROWS__: String(lists?.componentRows ?? true),
   };
 };
 

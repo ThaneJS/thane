@@ -294,6 +294,36 @@ test.describe('reactivity findings', () => {
     expect(probe.pageErrors).toEqual([]);
   });
 
+  test("a component that is a whole row of a list stands in its own element, which its parent's styles reach", async ({
+    page,
+  }) => {
+    const probe = await mountProbe(page, 'componentRowElement');
+    const rowsOf = (list: string) =>
+      page.locator(list).evaluate((el) => [...el.children].map((row) => `${row.localName}.${row.className}`));
+    expect(await rowsOf('.cre-cards')).toEqual(['row-card.__row _row-card', 'row-card.__row _row-card']);
+    expect(await rowsOf('.cre-summaries')).toEqual(['summary-.__row _summary', 'summary-.__row _summary']);
+    await expect(page.locator('.cre-cards b').first()).toHaveCSS('color', 'rgb(31, 32, 33)');
+    await expect(page.locator('.cre-summaries b').first()).not.toHaveCSS('color', 'rgb(31, 32, 33)');
+
+    // A row is a block until a style says otherwise: the component's own, its parent's, or `hidden`
+    await expect(page.locator('.cre-cards > *').first()).toHaveCSS('display', 'block');
+    await expect(page.locator('.cre-summaries > *').first()).toHaveCSS('display', 'inline-flex');
+    await expect(page.locator('.cre-grid > *').first()).toHaveCSS('display', 'grid');
+    await expect(page.locator('.cre-alone > *')).toHaveCSS('display', 'inline');
+    await page
+      .locator('.cre-cards > *')
+      .first()
+      .evaluate((row) => ((row as HTMLElement).hidden = true));
+    await expect(page.locator('.cre-cards > *').first()).toHaveCSS('display', 'none');
+
+    // Rows made later, and rows moved
+    await page.evaluate(() => (window as any).__probe.componentRowElement.rows([3, 2, 1]));
+    await expect(page.locator('.cre-cards b')).toHaveText(['card 3', 'card 2', 'card 1']);
+    expect(await rowsOf('.cre-cards')).toEqual(new Array(3).fill('row-card.__row _row-card'));
+    await expect(page.locator('.cre-cards b').first()).toHaveCSS('color', 'rgb(31, 32, 33)');
+    expect(probe.pageErrors).toEqual([]);
+  });
+
   test("a class of an app's own that is a component's name gets none of the component's :host rules", async ({
     page,
   }) => {

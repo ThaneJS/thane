@@ -30,6 +30,7 @@ describe('What the lists of a file ask of the runtime', () => {
       expect(featuresOf(component('(item) => html`<li>${item.label}</li>`', options))).toEqual({
         rowIndex: false,
         keyFunctions: false,
+        componentRows: false,
         lists: true,
       });
     }
@@ -58,7 +59,28 @@ describe('What the lists of a file ask of the runtime', () => {
       keyFunctions: false,
     });
     expect(featuresOf(component('row', "{ key: 'id' }")).rowIndex).toBe(true);
-    expect(featuresOf(`repeat(...args);`)).toMatchObject({ rowIndex: true, keyFunctions: true, lists: true });
+    expect(featuresOf(`repeat(...args);`)).toEqual({
+      rowIndex: true,
+      keyFunctions: true,
+      componentRows: true,
+      lists: true,
+    });
+  });
+
+  test('a row that is a component, and any row that is not written as a template', () => {
+    for (const row of [
+      '(item) => Card({ item })',
+      '(item) => (Card({ item }))',
+      'row',
+      'function (item) { return x; }',
+    ]) {
+      expect(featuresOf(component(row, "{ key: 'id' }")).componentRows).toBe(true);
+    }
+    expect(featuresOf(component('(item) => (html`<li>${Card({ item })}</li>`)', "{ key: 'id' }")).componentRows).toBe(
+      false,
+    );
+    const nested = component('(item) => html`<li>${repeat(item.kids, (kid) => Card({ kid }), { key: "id" })}</li>`');
+    expect(featuresOf(nested).componentRows).toBe(true);
   });
 
   test("a list in a row's template counts as its own", () => {

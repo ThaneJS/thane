@@ -38,7 +38,7 @@ import {
 import { SELECT_VALUE, TRACKED, escapeTemplateLiteral, type ForeignRoot } from '../../utils/html-parser/index.js';
 import { buildDomModel, cookTemplateText, hasTextContent, type DomModel, type DomNode } from './dom-model.js';
 import { BOUND_MARK, stripMarks } from './template-utils.js';
-import { hostTag } from './child-hosts.js';
+import { hostClass, hostTag } from './child-hosts.js';
 import { ErrorCode, REPORT_IT, TemplateError } from '../../errors.js';
 import { keyProperty } from './list-features.js';
 import type { ImportInfo } from '../../types.js';
@@ -1236,9 +1236,17 @@ export const generateInitBindingsFunction = ({
     };
 
     // A row that is a child component call (`(item) => Card({ item })`) has no markup of its
-    // own: each row mounts the component into a host element.
+    // own: each row mounts the component into a copy of its host element.
     if (rep.componentRow) {
-      emitPlainRow(`document.createElement('div')`, [], mountInto(rep.componentRow, '_el', '', '        ', rep));
+      const { selector } = rep.componentRow;
+      let element = `document.createElement('div')`;
+      if (selector !== undefined) {
+        const name = emit.selector(selector);
+        const host = `'${hostTag(name)}', '${hostClass(selector, name === selector ? undefined : name)}'`;
+        staticTemplates.push(`  const __tpl_${rep.id} = ${use(BIND_FN.ROW_ELEMENT)}(${host});`);
+        element = `__tpl_${rep.id}.cloneNode()`;
+      }
+      emitPlainRow(element, [], mountInto(rep.componentRow, '_el', '', '        ', rep));
       return;
     }
 

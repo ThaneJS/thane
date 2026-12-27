@@ -354,8 +354,10 @@ const fragmentValue = (name: string, compiled: CompiledTemplate): string =>
  * those that read the item or index of a list around the directive that mounts it (an outer row, for a child in a
  * row's branch or in an inner row) follow that row's signal: the child gets the props for the row's new item (its own
  * row's are given by the row's update).
+ *
+ * A child that is a whole row gets its selector here, which names its element: the others have it from their call.
  */
-const placeMounts = (part: TemplatePart, mounts: readonly ChildMount[]) => {
+const placeMounts = (part: TemplatePart, mounts: readonly ChildMount[], { components }: TemplateNames) => {
   const templates = templatesOf(part);
   const byTemplate = new Map<string, ChildMount[]>();
   const helpers = new Set<string>();
@@ -379,7 +381,10 @@ const placeMounts = (part: TemplatePart, mounts: readonly ChildMount[]) => {
     else byTemplate.set(holder.of.id, [mount]);
   }
   for (const list of templates) {
-    if (isRow(list.of) && list.of.componentRow) pass(list.of.componentRow, list, `_lv_${list.of.id}`);
+    const row = isRow(list.of) ? list.of.componentRow : undefined;
+    if (!row) continue;
+    row.selector = components.get(row.componentName)?.selector;
+    pass(row, list, `_lv_${list.of.id}`);
   }
   return { byTemplate, helpers };
 };
@@ -442,7 +447,7 @@ const compileTemplateOf = (
     if (ref) throw refInRow(ref.handlerExpression);
   }
 
-  const mounts = placeMounts(part, children);
+  const mounts = placeMounts(part, children, file.names);
   const childHosts = placeChildHosts(children, part, emit, foreign);
   const generated = generateInitBindingsFunction({
     part,
@@ -564,7 +569,7 @@ const compileComponent = (
 };
 
 /** Where a static template is declared: `__tpl_b0 = __T(` */
-const MADE_TEMPLATE = new RegExp(` = (${BIND_FN.TEMPLATE}|${BIND_FN.FOREIGN_TEMPLATE})\\(`, 'g');
+const MADE_TEMPLATE = new RegExp(` = (${BIND_FN.TEMPLATE}|${BIND_FN.FOREIGN_TEMPLATE}|${BIND_FN.ROW_ELEMENT})\\(`, 'g');
 
 /**
  * Compile an exported fragment into the value another module's template mounts: its static template, `templateName`,

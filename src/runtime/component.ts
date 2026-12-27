@@ -18,6 +18,8 @@ declare const __THANE_DEV__: boolean | undefined;
  * development build reads a name nothing sets.
  */
 declare const __THANE_PRERENDER__: boolean | undefined;
+/** Defined by a production build: false when no list of the app has a component as its row. */
+declare const __THANE_COMPONENT_ROWS__: boolean | undefined;
 import type { ComponentRoot } from './types.js';
 
 // ============================================================================
@@ -235,6 +237,9 @@ export function definePage(): never {
   );
 }
 
+/** The classes of a row that is a component: a row's, then the component's own (see __re) */
+const rowClasses = (hostClass: string): string => '__row ' + hostClass;
+
 /**
  * A component's registration.
  *
@@ -249,9 +254,12 @@ export function __registerComponentLean(
   setup: (ctx: SetupContext) => ComponentReturnType | Fragment,
   compiledTemplate: HTMLTemplateElement,
 ): any {
+  // What a row of a list is, which copies an element that has the component's class (see __re). To compare the
+  // classes costs less than to add one, and less than any other way to look for it
+  const asRow = (typeof __THANE_COMPONENT_ROWS__ === 'undefined' || __THANE_COMPONENT_ROWS__) && rowClasses(hostClass);
   const component: ComponentRef = {
     __f: (target, props, route) => {
-      target.classList.add(hostClass);
+      if (!asRow || target.className !== asRow) target.classList.add(hostClass);
       const ctx: SetupContext = { root: target as ComponentRoot, props: props || {}, route };
       const result = setup(ctx) as InternalComponentResult;
       // The template's elements are listed before the clone is inserted: the target may hold other nodes
@@ -353,6 +361,20 @@ export const __rc = (
     },
     d: () => destroy(),
   };
+};
+
+/**
+ * The element of a component that is a whole row of a list, `repeat(cards(), (card) => UiCard({ card }))`: each row is
+ * a copy of it, with the component's class. A row is a block until a style of the app says otherwise: rows that are
+ * inline are one paragraph to the browser, which it lays out as a whole when one of them changes.
+ *
+ * @internal — emitted by the compiler; not part of the public API.
+ */
+export const __re = (tag: string, hostClass: string): HTMLElement => {
+  __styles('__row', ':where(.__row:not([hidden])){display:block}');
+  const element = document.createElement(tag);
+  element.className = rowClasses(hostClass);
+  return element;
 };
 
 /** What a binding subscribes to: a signal, or anything that calls back when one of several changes */

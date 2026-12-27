@@ -7,6 +7,7 @@ export {
   __registerPage,
   __styles,
   __rc,
+  __re,
   __pk,
   __pf,
   __any,

@@ -41,4 +41,28 @@ describe('The element a child component is mounted in', () => {
     const out = compile(child('Option'), '<select>${Option({})}</select>');
     expect(out).toContain("document.createElement('option-')");
   });
+
+  test('a component that is a whole row of a list is mounted in its own element, as anywhere else', () => {
+    const row = (name: string) =>
+      compile(child('Card') + child('Dialog'), `<ul>\${repeat([1, 2], (n) => ${name}({}))}</ul>`);
+    expect(row('Card')).toMatch(/const (__tpl_\w+) = __re\('card', '_card'\);[\s\S]* = \1\.cloneNode\(\);/);
+    expect(row('Dialog')).toContain("__re('dialog-', '_dialog')");
+    expect(row('Card')).not.toContain('createElement');
+  });
+
+  test('a production build gives a row the short name that it gives the selector', () => {
+    const source = `import { defineComponent, html, repeat } from 'thane';
+${child('UiCard')}
+export const App = defineComponent(() => html\`<ul>\${repeat([1, 2], (n) => UiCard({}))}</ul>\`);
+`;
+    const out = transformDefineComponentSource(source, `/virtual/host-tag-${fileId++}.ts`, undefined, {
+      selectorMap: new Map([['ui-card', 'x-a']]),
+    });
+    expect(out).toContain("__re('x-a', 'x-a')");
+  });
+
+  test('a row that calls a component the compiler does not know by name is mounted in a div', () => {
+    const out = compile(child('Card') + 'const Alias = Card;', '<ul>${repeat([1, 2], (n) => Alias({}))}</ul>');
+    expect(out).toContain("document.createElement('div')");
+  });
 });

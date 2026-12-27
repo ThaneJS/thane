@@ -1,10 +1,10 @@
 /**
  * What an app's lists ask of the runtime (`__list`, runtime/list.ts), read from the `repeat()` calls of the
  * modules its entry points reach, before the build starts: the bundler's constants are fixed then. A production
- * build defines `__THANE_ROW_INDEX__` and `__THANE_KEY_FUNCTIONS__` from them, and the runtime's code for what no
- * list asks is left out of the bundle.
+ * build defines `__THANE_ROW_INDEX__`, `__THANE_KEY_FUNCTIONS__` and `__THANE_COMPONENT_ROWS__` from them, and the
+ * runtime's code for what no list asks is left out of the bundle.
  *
- * The read errs on the side of the code: a call it cannot read asks for both. The compiler checks each list it
+ * The read errs on the side of the code: a call it cannot read asks for all of it. The compiler checks each list it
  * compiles against the build's answer, and stops the build on one the read missed (codegen.ts).
  */
 import * as ts from 'typescript/ast';
@@ -19,6 +19,11 @@ export interface ListFeatures {
   rowIndex: boolean;
   /** A list keys its rows by a function, or by position when it has no key: the list calls it */
   keyFunctions: boolean;
+  /**
+   * A row is a component: its element has the component's class before the component mounts, which looks for it. A
+   * list that the read missed shows the same rows, and only gives each the class again
+   */
+  componentRows: boolean;
   /** The app has a list */
   lists: boolean;
 }
@@ -27,6 +32,7 @@ export interface ListFeatures {
 export const noListFeatures = (): ListFeatures => ({
   rowIndex: false,
   keyFunctions: false,
+  componentRows: false,
   lists: false,
 });
 
@@ -59,19 +65,23 @@ export const readLists = (file: ts.SourceFile, features: ListFeatures): void => 
     features.lists = true;
     const [, row, options] = call.arguments;
     if (call.arguments.some(ts.isSpreadElement)) {
-      features.rowIndex = features.keyFunctions = true;
+      features.rowIndex = features.keyFunctions = features.componentRows = true;
       return;
     }
     // A row with an index parameter may read it; the compiler passes the flag only when a binding does
     const fn = row && bare(row);
     if (!fn || !isWrittenFunction(fn) || fn.parameters.length > 1) features.rowIndex = true;
+    // Any other row than a template may be a component's call
+    if (!fn || !ts.isArrowFunction(fn) || ts.isBlock(fn.body) || !ts.isTaggedTemplateExpression(bare(fn.body))) {
+      features.componentRows = true;
+    }
     // Without a key, rows are keyed by their position, a function
     const key = options ? keyOption(options) : undefined;
     const trackBy = key ? repeatKeyFunction(key, file) : undefined;
     if (!trackBy || keyProperty(trackBy) === null) features.keyFunctions = true;
   };
   const visit = (node: ts.Node): void => {
-    if (features.rowIndex && features.keyFunctions) return;
+    if (features.rowIndex && features.keyFunctions && features.componentRows) return;
     // Every call of a function named `repeat`: the compiler reads each one in a template, whatever its import
     if (isFunctionCall(node, FN.REPEAT)) read(node);
     node.forEachChild(visit);

@@ -1,5 +1,5 @@
 /**
- * Characterisation of the component factories, `__rc`, `__pf`, `__any` and `mountComponent`.
+ * Characterisation of the component factories, `__rc`, `__re`, `__pf`, `__any` and `mountComponent`.
  *
  * component.ts has little other unit coverage: its behaviour is covered by the
  * e2e contract and destroy suites. These tests pin, with an operation log over a fake DOM, what
@@ -14,6 +14,7 @@ import {
   __pf,
   __pk,
   __rc,
+  __re,
   __styles,
   __registerComponent,
   __registerComponentLean,
@@ -334,7 +335,7 @@ describe('component styles', () => {
         sheets.push(css);
       }
     };
-    g.document = { adoptedStyleSheets: [] };
+    g.document = { adoptedStyleSheets: [], createElement: (tag: string) => el(tag) };
     try {
       fn();
     } finally {
@@ -343,6 +344,26 @@ describe('component styles', () => {
     }
     return sheets;
   };
+
+  test('the element that rows copy has both classes, and the rule that makes a row a block is adopted once', () => {
+    let rows: HTMLElement[] = [];
+    const sheets = withStyleGlobals(() => {
+      rows = [__re('ui-card', '_ui-card'), __re('a-b', 'a-b')];
+    });
+    expect(rows.map((row) => row.className)).toEqual(['__row _ui-card', '__row a-b']);
+    expect(sheets).toEqual([':where(.__row:not([hidden])){display:block}']);
+  });
+
+  test('a row is not given the class that it has, and any other element is', () => {
+    const ref = __registerComponentLean('_ui-card', loggingSetup(() => ({})) as any, fakeTemplate('tpl'));
+    const row = el('row', '__row _ui-card');
+    ref.__f(row);
+    expect(log).not.toContain('classList.add _ui-card');
+    expect(row.className).toBe('__row _ui-card');
+    const other = el('div', 'mine __row');
+    ref.__f(other);
+    expect(other.className).toBe('mine __row _ui-card');
+  });
 
   test('adopted once per selector, before the template is appended, and scoped when the build did not', () => {
     let adopted: unknown[] = [];

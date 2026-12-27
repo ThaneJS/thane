@@ -68,7 +68,7 @@ describe('a signal written while a computed works out its value', () => {
       },
       { content: { cloneNode: () => ({ querySelectorAll: () => [] }) } } as unknown as HTMLTemplateElement,
     );
-    ref.__f({ classList: { add: () => {} }, append: () => {} } as unknown as HTMLElement);
+    ref.__f({ className: '', classList: { add: () => {} }, append: () => {} } as unknown as HTMLElement);
 
     expect(reads).toHaveLength(3);
     for (const [index, read] of reads.entries()) {

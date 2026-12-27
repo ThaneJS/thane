@@ -329,8 +329,7 @@ How it behaves, which Thane's own tests cover in three browsers (test what the a
   the address's `#id`; back and forward restore the scroll. The shell shows before a page has loaded: a
   `min-height` on `main` keeps the footer still. A path starts with a fixed part: `/:slug` alone is refused.
 - **Styles.** A component renders in its own element, `<todo-list>`, inline until its `:host` has a `display` (a whole
-  `repeat()` row: a `<div>`).
-  A parent's CSS addresses it as `todo-list`. Its rules reach the components
+  `repeat()` row: a block). A parent's CSS addresses it as `todo-list`. Its rules reach the components
   inside it, so the shell's reach every page: write those as `nav > a`, or with a class no page has. The document's are `registerGlobalStyles(tokens, base)`, `css` texts or imported `.css` files.
 - **A component that mounts itself** has its type written out: `const Tree: Component<{ nodes: Node[] }> =
   defineComponent<{ nodes: Node[] }>(…)`.

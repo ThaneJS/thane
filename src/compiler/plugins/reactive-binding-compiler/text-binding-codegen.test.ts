@@ -50,7 +50,8 @@ export const ProductGrid = defineComponent<{ products: { (): Product[]; subscrib
 
     expect(js).not.toContain('ProductCard({ product })');
     expect(js).not.toMatch(/[^A-Za-z_]roducts\(\)/);
-    expect(js).toContain('document.createElement("div")');
+    // The row's element has the short name that a production build gives the component's selector, and its class
+    expect(js).toMatch(/\b[\w$]+\("([a-z]-[a-z])","\1"\)/);
     // The row's child is held in a variable whose `u` gives it the row's new item, and whose `d` destroys it
     expect(js).toMatch(/\b([A-Za-z_$][\w$]*)\.u\([\s\S]*cleanups:\[\1\.d\]/);
     // Items getter accesses .products (may be minified from props.products)
