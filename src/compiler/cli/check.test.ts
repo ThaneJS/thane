@@ -121,7 +121,7 @@ describe('thane check --json', () => {
       line: 11,
       column: 20,
       message: '`double` was read once from `count()` in setup and will not update.',
-      fix: 'Read `count() * 2` in the template, or make `double` a `computed`.',
+      fix: 'Read `count() * 2` in the template, make `double` a `computed`, or `untrack()` the read if once is meant.',
       docs: `${DOCS}#thane417`,
     });
     expect(objects.map(({ docs }) => docs)).toEqual([`${DOCS}#thane418`, `${DOCS}#thane419`, `${DOCS}#thane417`]);
@@ -166,7 +166,7 @@ describe('thane check', () => {
       '  fix: Write the signal it reads (`count`) instead.',
       `  docs: ${DOCS}#thane419`,
       'src/main.ts:11:20 - error THANE417: `double` was read once from `count()` in setup and will not update.',
-      '  fix: Read `count() * 2` in the template, or make `double` a `computed`.',
+      '  fix: Read `count() * 2` in the template, make `double` a `computed`, or `untrack()` the read if once is meant.',
       `  docs: ${DOCS}#thane417`,
       'Check failed with 3 errors.',
     ]);

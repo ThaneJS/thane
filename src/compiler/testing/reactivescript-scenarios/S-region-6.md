@@ -23,7 +23,7 @@ export const App = defineComponent(() => {
 
 ```text
 src/main.ts:11:41 - error THANE417: `w` was read once from `n()` in setup and will not update.
-  fix: Read `watch(n())` in the template, or make `w` a `computed`.
+  fix: Read `watch(n())` in the template, make `w` a `computed`, or `untrack()` the read if once is meant.
   docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane417
 ```
 

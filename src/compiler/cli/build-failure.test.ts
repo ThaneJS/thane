@@ -70,7 +70,7 @@ describe('a failed build prints each thing once', () => {
     expect(status).toBe(1);
     expect(errors).toEqual([
       'src/main.ts:5:20 - error THANE417: `double` was read once from `count()` in setup and will not update.',
-      '  fix: Read `count() * 2` in the template, or make `double` a `computed`.',
+      '  fix: Read `count() * 2` in the template, make `double` a `computed`, or `untrack()` the read if once is meant.',
       `  docs: ${DOCS}#thane417`,
       'Build failed with 1 error.',
     ]);

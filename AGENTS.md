@@ -406,7 +406,7 @@ done at `Check passed.` What it refuses most:
 - THANE412 two `return`s in a setup: one, with `when()`.
 - THANE413 `import { html as h }`: thane's own names.
 - THANE414 a signal without its call (`${count}`, `!open`, `@click=${open}`): `${count()}`, `!open()`, `@click=${open(true)}`.
-- THANE417 a setup variable, `signal()` or `effect()` copying a signal or prop, or a `let` as state: read it where used, a `computed()`, or `linked(() => count())`; `signal()`.
+- THANE417 a setup variable, `signal()` or `effect()` copying a signal or prop, or a `let` as state: read it where used, `computed()`, `linked(() => count())`, or once, `untrack()`; `signal()`.
 - THANE418 a `computed()` or `linked()` that writes a signal: its own `computed()`, or a handler's write.
 - THANE419 a write to a `computed()` or a `ReadonlySignal`: write the signal it reads.
 - THANE420 an async computed shown without its failure: a `failed` template, and `todos.error()` when it reloads.

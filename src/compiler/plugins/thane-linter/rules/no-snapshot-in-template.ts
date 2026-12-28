@@ -386,7 +386,7 @@ export const noSnapshotInTemplate = lintRule(
         variable,
         `\`${snippet(variable.text, 24)}\` was read once from \`${snippet(snapshot.from, 32)}\` ${where(snapshot)}, so ${inside} will not run again when that changes.`,
         snapshot.by === 'parameter'
-          ? `Take \`props\` in the setup's parameter, and read \`${read}\` here.`
+          ? `Take \`props\` in the setup's parameter, and read \`${read}\` here, or \`untrack()\` the first read if once is meant.`
           : `Read \`${read}\` here, in the place of \`${snippet(variable.text, 32)}\`, or \`untrack()\` it in setup if once is meant.`,
       );
     };
@@ -414,6 +414,8 @@ export const noSnapshotInTemplate = lintRule(
       return written;
     };
 
+    /** For whoever wants the first value: the build cannot tell that from a mistake */
+    const once = 'or `untrack()` the read if once is meant.';
     const where = (snapshot: Snapshot): string => (snapshot.by === 'module' ? 'as the module loaded' : 'in setup');
 
     /** A read in a template: what the template evaluates each time it is rendered or updated */
@@ -445,10 +447,10 @@ export const noSnapshotInTemplate = lintRule(
           node,
           `\`${name}\` was read once from \`${snippet(snapshot.from, 40)}\` ${where(snapshot)} and will not update.`,
           snapshot.by === 'parameter'
-            ? `Take \`props\` in the setup's parameter, and read \`${snippet(snapshot.from, 40)}\` in the template.`
+            ? `Take \`props\` in the setup's parameter, and read \`${snippet(snapshot.from, 40)}\` in the template, ${once}`
             : snapshot.live !== undefined
-              ? `Read \`${snippet(snapshot.live)}\` in the template, or make \`${name}\` a \`computed\`.`
-              : `Read \`${snippet(snapshot.from)}\` in the template, or in a \`computed\` that the template calls.`,
+              ? `Read \`${snippet(snapshot.live, 40)}\` in the template, make \`${name}\` a \`computed\`, ${once}`
+              : `Read \`${snippet(snapshot.from)}\` in the template or in a \`computed\` it calls, ${once}`,
         );
         return;
       }
@@ -462,8 +464,8 @@ export const noSnapshotInTemplate = lintRule(
             node,
             `\`${fn}()\` reads \`${snippet(stale.variable.text, 32)}\`, which was read once ${where(stale.snapshot)} and will not update.`,
             stale.snapshot.by === 'parameter'
-              ? `Take \`props\` in the setup's parameter, and read \`${read}\` inside \`${fn}\`.`
-              : `Read \`${read}\` inside \`${fn}\`, which runs each time the template needs it.`,
+              ? `Take \`props\` in the setup's parameter, and read \`${snippet(read, 24)}\` inside \`${fn}\`, ${once}`
+              : `Read \`${read}\` inside \`${fn}\`, which then follows it, or \`untrack()\` the first read if once is meant.`,
           );
         }
       }
@@ -500,8 +502,7 @@ export const noSnapshotInTemplate = lintRule(
       report(
         call,
         `\`${snippet(text(call), 40)}\` reads \`${snippet(read, 32)}\` once, in setup, and will not follow it.`,
-        `Write \`linked(() => ${snippet(arrowBody(given), 40)})\`, which follows it and can still be written, ` +
-          `or \`untrack()\` the read if once is meant.`,
+        `Write \`linked(() => ${snippet(arrowBody(given), 40)})\`, which follows it and can still be written, ` + once,
       );
     };
 

@@ -618,7 +618,8 @@ export const Chart = defineComponent(() => {
 
 A setup runs once. A variable it fills from a signal holds the value the signal had then, so a template that shows
 the variable never changes. A prop is the same: it follows the parent's signal where it is read
-([Props That Read a Signal](components.md#props-that-read-a-signal)), and a variable holds what it was.
+([Props That Read a Signal](components.md#props-that-read-a-signal)), and a variable holds what it was. Where the first
+value is the one you want, [`untrack()`](signals.md#untrack) says so: `const first = untrack(() => count() * 2)`.
 
 <!-- fails: THANE417 -->
 ```typescript

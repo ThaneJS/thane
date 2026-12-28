@@ -68,7 +68,9 @@ describe('Finding 1: a signal read into a setup variable, shown in a template', 
     expect(output).not.toStartWith('resolved');
     expect(output).toContain('THANE417');
     expect(output).toContain('`double` was read once from `count()` in setup and will not update.');
-    expect(output).toContain('Read `count() * 2` in the template, or make `double` a `computed`.');
+    expect(output).toContain(
+      'Read `count() * 2` in the template, make `double` a `computed`, or `untrack()` the read if once is meant.',
+    );
   }, 60000);
 
   test('fails the build with THANE417: a signal of a store, which the type check knows', async () => {
@@ -112,7 +114,9 @@ describe('Finding 1: a signal read into a setup variable, shown in a template', 
     expect(output).not.toStartWith('resolved');
     expect(output).toContain('`size` was read once from `props.size()` in setup and will not update.');
     expect(output).toContain('`label` was read once from `props` in setup and will not update.');
-    expect(output).toContain('Read `props.label` in the template, or make `label` a `computed`.');
+    expect(output).toContain(
+      'Read `props.label` in the template, make `label` a `computed`, or `untrack()` the read if once is meant.',
+    );
   }, 60000);
 
   test('builds a variable that reads no signal, and one that is read once on purpose', async () => {

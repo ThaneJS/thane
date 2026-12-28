@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **THANE417 says what to write when the first value is the one you want:** its `fix:` line also names `untrack()`, beside a read in the template and a `computed`. `const total = untrack(() => cups() * 3.5)` was accepted before; the message did not say so.
+
 ## [0.4.0] - 2026-12-27
 
 A component that is a whole row of a list stands in its own element, as it does everywhere else. An app without such a list is the app that 0.3.1 built.

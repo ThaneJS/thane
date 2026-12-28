@@ -32,7 +32,7 @@ const live = computed(() => count() * 2); // follows count
 
 A template that shows such a variable (`${double}`) fails the build
 ([THANE417](lint-rules.md#thane417)): read the signal in the template, or make the variable a `computed`.
-A value that is meant to be read once is written with [`untrack()`](#untrack).
+Where once is what you mean, say so with [`untrack()`](#untrack): `const first = untrack(() => count() * 2)`.
 
 ## Writing a Signal
 

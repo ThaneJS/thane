@@ -84,7 +84,7 @@ export const Counter = defineComponent(() => {
 
 ```text
 src/main.ts:6:42 - error THANE417: `double` was read once from `count()` in setup and will not update.
-  fix: Read `count() * 2` in the template, or make `double` a `computed`.
+  fix: Read `count() * 2` in the template, make `double` a `computed`, or `untrack()` the read if once is meant.
   docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane417
 ```
 
@@ -567,7 +567,7 @@ export const Price = defineComponent(() => {
 
 ```text
 src/main.ts:8:20 - error THANE417: `total()` reads `sum`, which was read once in setup and will not update.
-  fix: Read `price() * qty()` inside `total`, which runs each time the template needs it.
+  fix: Read `price() * qty()` inside `total`, which then follows it, or `untrack()` the first read if once is meant.
   docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane417
 ```
 
@@ -670,7 +670,7 @@ export const Counter = defineComponent(() => {
 
 ```text
 src/main.ts:5:23 - error THANE417: `label` was read once from `props` in setup and will not update.
-  fix: Read `props.label` in the template, or make `label` a `computed`.
+  fix: Read `props.label` in the template, make `label` a `computed`, or `untrack()` the read if once is meant.
   docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane417
 ```
 

@@ -47,7 +47,7 @@ describe('THANE417: a variable a setup read from a signal, shown in a template',
   test('a read, and a value worked out from one', () => {
     expect(lint(component('const n = count();', '<p>${n}</p>'))).toEqual([
       '`n` was read once from `count()` in setup and will not update. ' +
-        'Read `count()` in the template, or make `n` a `computed`.',
+        'Read `count()` in the template, make `n` a `computed`, or `untrack()` the read if once is meant.',
     ]);
     expect(
       lint(
@@ -58,11 +58,11 @@ describe('THANE417: a variable a setup read from a signal, shown in a template',
       ),
     ).toEqual([
       '`label` was read once from `count()` in setup and will not update. ' +
-        'Read ``${count()} items`` in the template, or make `label` a `computed`.',
+        'Read ``${count()} items`` in the template, make `label` a `computed`, or `untrack()` the read if once is meant.',
       '`double` was read once from `count()` in setup and will not update. ' +
-        'Read `count() * 2` in the template, or make `double` a `computed`.',
+        'Read `count() * 2` in the template, make `double` a `computed`, or `untrack()` the read if once is meant.',
       '`last` was read once from `items()` in setup and will not update. ' +
-        'Read `items().at(-1)` in the template, or make `last` a `computed`.',
+        'Read `items().at(-1)` in the template, make `last` a `computed`, or `untrack()` the read if once is meant.',
     ]);
   });
 
@@ -76,13 +76,13 @@ describe('THANE417: a variable a setup read from a signal, shown in a template',
       ),
     ).toEqual([
       '`name` was read once from `items()` in setup and will not update. ' +
-        'Read `items()[0].name` in the template, or make `name` a `computed`.',
+        'Read `items()[0].name` in the template, make `name` a `computed`, or `untrack()` the read if once is meant.',
       '`key` was read once from `items()` in setup and will not update. ' +
-        'Read `items()[0].id` in the template, or make `key` a `computed`.',
+        'Read `items()[0].id` in the template, make `key` a `computed`, or `untrack()` the read if once is meant.',
       '`first` was read once from `items()` in setup and will not update. ' +
-        'Read `items()[0]` in the template, or make `first` a `computed`.',
+        'Read `items()[0]` in the template, make `first` a `computed`, or `untrack()` the read if once is meant.',
       '`rest` was read once from `items()` in setup and will not update. ' +
-        'Read `items()` in the template, or in a `computed` that the template calls.',
+        'Read `items()` in the template or in a `computed` it calls, or `untrack()` the read if once is meant.',
     ]);
   });
 
@@ -91,7 +91,7 @@ describe('THANE417: a variable a setup read from a signal, shown in a template',
       lint(component('const n = count(); const next = n + 1; const label = `${next} items`;', '<p>${label}</p>')),
     ).toEqual([
       '`label` was read once from `count()` in setup and will not update. ' +
-        'Read `count()` in the template, or in a `computed` that the template calls.',
+        'Read `count()` in the template or in a `computed` it calls, or `untrack()` the read if once is meant.',
     ]);
   });
 
@@ -100,9 +100,9 @@ describe('THANE417: a variable a setup read from a signal, shown in a template',
       lint(component('const size = props.size();', '<p class=${mode}>${size}</p>', "const mode = theme() + '-mode';")),
     ).toEqual([
       '`mode` was read once from `theme()` as the module loaded and will not update. ' +
-        "Read `theme() + '-mode'` in the template, or make `mode` a `computed`.",
+        "Read `theme() + '-mode'` in the template, make `mode` a `computed`, or `untrack()` the read if once is meant.",
       '`size` was read once from `props.size()` in setup and will not update. ' +
-        'Read `props.size()` in the template, or make `size` a `computed`.',
+        'Read `props.size()` in the template, make `size` a `computed`, or `untrack()` the read if once is meant.',
     ]);
   });
 
@@ -131,9 +131,9 @@ describe('THANE417: a variable a setup read from a signal, shown in a template',
       '`n` was read once from `count()` in setup, so this `computed` will not run again when that changes. ' +
         'Read `count()` here, in the place of `n`, or `untrack()` it in setup if once is meant.',
       '`shout()` reads `n`, which was read once in setup and will not update. ' +
-        'Read `count()` inside `shout`, which runs each time the template needs it.',
+        'Read `count()` inside `shout`, which then follows it, or `untrack()` the first read if once is meant.',
       '`plain()` reads `n`, which was read once in setup and will not update. ' +
-        'Read `count()` inside `plain`, which runs each time the template needs it.',
+        'Read `count()` inside `plain`, which then follows it, or `untrack()` the first read if once is meant.',
     ]);
   });
 });
@@ -243,6 +243,22 @@ describe('THANE417: what is not a snapshot shown in a template', () => {
 
   test('a value read once on purpose, with untrack()', () => {
     clean('const initial = untrack(() => count());', '<p>${initial}</p>');
+  });
+
+  test('the same, for each place the fix offers it', () => {
+    clean(
+      'const label = untrack(() => `${count()} items`); const { name } = untrack(() => items()[0]!);',
+      '<p title=${label}>${name}</p>',
+    );
+    clean('const n = untrack(() => count()); const next = n + 1;', '<p>${next}</p>');
+    clean(
+      'const size = untrack(() => props.size()); const label = untrack(() => props.label);',
+      '<p>${size} ${label}</p>',
+    );
+    clean(
+      'const n = untrack(() => count()); const next = () => n + 1; const big = computed(() => next() > 3);',
+      '<p title=${next()}>${when(big(), html`<b>big</b>`)}</p>',
+    );
   });
 
   test('a variable no template reads, and one only a handler reads', () => {
@@ -389,50 +405,50 @@ describe('THANE417 with the type check', () => {
   test("a store's signal and a member that is one; a plain function of the store is not a read", () => {
     expect(lintFile('stored.ts')).toEqual([
       '`name` was read once from `user()` in setup and will not update. ' +
-        'Read `user().name` in the template, or make `name` a `computed`.',
+        'Read `user().name` in the template, make `name` a `computed`, or `untrack()` the read if once is meant.',
       '`total` was read once from `cart.total()` in setup and will not update. ' +
-        'Read `cart.total()` in the template, or make `total` a `computed`.',
+        'Read `cart.total()` in the template, make `total` a `computed`, or `untrack()` the read if once is meant.',
     ]);
   });
 
   test('a prop that is a value; a signal or a function handed on, and the props whole, are not', () => {
     expect(lintFile('taken.ts')).toEqual([
       '`label` was read once from `props.label` in setup and will not update. ' +
-        'Read `props.label` in the template, or make `label` a `computed`.',
+        'Read `props.label` in the template, make `label` a `computed`, or `untrack()` the read if once is meant.',
       '`size` was read once from `props.rows` in setup and will not update. ' +
-        'Read `props.rows.length` in the template, or make `size` a `computed`.',
+        'Read `props.rows.length` in the template, make `size` a `computed`, or `untrack()` the read if once is meant.',
       '`all` was read once from `props` in setup and will not update. ' +
-        'Read `props` in the template, or in a `computed` that the template calls.',
+        'Read `props` in the template or in a `computed` it calls, or `untrack()` the read if once is meant.',
       '`list` was read once from `props` in setup and will not update. ' +
-        'Read `props.rows` in the template, or make `list` a `computed`.',
+        'Read `props.rows` in the template, make `list` a `computed`, or `untrack()` the read if once is meant.',
     ]);
   });
 
   test("a prop the setup's parameter takes out", () => {
     expect(lintFile('parameter.ts')).toEqual([
       '`label` was read once from `props.label` in setup and will not update. ' +
-        "Take `props` in the setup's parameter, and read `props.label` in the template.",
+        "Take `props` in the setup's parameter, and read `props.label` in the template, or `untrack()` the read if once is meant.",
       '`first` was read once from `props.rows[0]` in setup and will not update. ' +
-        "Take `props` in the setup's parameter, and read `props.rows[0]` in the template.",
+        "Take `props` in the setup's parameter, and read `props.rows[0]` in the template, or `untrack()` the read if once is meant.",
     ]);
   });
 
   test('the props under the name of the context, and a function that reads the variable', () => {
     expect(lintFile('context.ts')).toEqual([
       '`shout()` reads `label`, which was read once in setup and will not update. ' +
-        'Read `ctx.props.label` inside `shout`, which runs each time the template needs it.',
+        'Read `ctx.props.label` inside `shout`, which then follows it, or `untrack()` the first read if once is meant.',
     ]);
   });
 
   test('a method of the language reads the value; what the variable holds and calls does not', () => {
     expect(lintFile('called.ts')).toEqual([
       '`name` was read once from `user()` in setup and will not update. ' +
-        'Read `user().name` in the template, or make `name` a `computed`.',
+        'Read `user().name` in the template, make `name` a `computed`, or `untrack()` the read if once is meant.',
       '`tags` was read once from `user()` in setup and will not update. ' +
-        'Read `user().tags` in the template, or make `tags` a `computed`.',
+        'Read `user().tags` in the template, make `tags` a `computed`, or `untrack()` the read if once is meant.',
       // An object that holds a signal beside a value read once: the value is what does not follow
       '`form` was read once from `user()` in setup and will not update. ' +
-        'Read `user()` in the template, or in a `computed` that the template calls.',
+        'Read `user()` in the template or in a `computed` it calls, or `untrack()` the read if once is meant.',
     ]);
   });
 
