@@ -238,7 +238,7 @@ export const inlineStylesheets = (
  * still on its way: the style element marks that time, and the app removes it.
  *
  * The path stands in an attribute, so the script is the same on every page and in every build, and a
- * Content-Security-Policy allows it by one hash (docs/cli.md).
+ * Content-Security-Policy allows it by one hash (https://thanejs.dev/docs/guide/prerendering#hosting).
  */
 export const PAGE_SCRIPT =
   `(function(d){var l=location.pathname;try{l=decodeURI(l)}catch(e){}` +

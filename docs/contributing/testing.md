@@ -40,8 +40,8 @@ for agents (`AGENTS.md`), and fails when a page and the compiler disagree:
 - Every `THANE` code a page names exists in `src/compiler/errors.ts`, and every code there is named by a page.
 - Every code has an entry in `docs/lint-rules.md`: a heading that starts with the code, under the anchor a
   diagnostic's `docs:` line links to (`<a id="thane403"></a>`, a blank line, then `## THANE403 — …`).
-- Every name a block imports from `thane` or `thane/router` is exported, and every export has an entry in
-  `docs/api-reference.md`.
+- Every name a block imports from `thane` or `thane/router` is exported. That every export has a page is checked
+  where the pages are, in the repository of [thanejs.dev](https://thanejs.dev/docs/reference/api).
 - A page that gives the number of lint rules gives the number registered in
   `src/compiler/plugins/thane-linter/rules/index.ts`.
 
@@ -165,9 +165,9 @@ the Thane references do. [bench/defects/README.md](../../bench/defects/README.md
 and what counts as a run; the results are [a page of the docs](../benchmarks/defects.md).
 
 `bun bench/defects/harness/sizes.ts` builds a counter and every reference app minified and prints what each
-ships. Its figures are the size tables of [the comparison page](../comparison.md#size): run it after a change
-that could change what a Thane app bundles, or after a change of an arm's pinned versions, and bring the page's
-tables up to date.
+ships. Its figures are the table of [App Size](https://thanejs.dev/benchmarks/app-size) on the site: run it after a change
+that could change what a Thane app bundles, or after a change of an arm's pinned versions, and bring the site's
+table up to date (`content/data/app-size.json` there).
 
 ## Package, Size and Output Checks
 

@@ -1,7 +1,7 @@
 type HttpMethod = 'GET' | 'PUT' | 'POST';
 
 const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
-// THANE_-prefixed environment variables are injected at build time (see docs/cli.md).
+// THANE_-prefixed environment variables are injected at build time (see https://thanejs.dev/docs/recipes/environment-variables).
 const apiBaseURL = env?.THANE_API_BASE_URL ?? 'https://fakestoreapi.com';
 
 // One request: its answer as JSON, or an error for a status that is not ok. Given the `AbortSignal` of the async

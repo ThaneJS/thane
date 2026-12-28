@@ -258,7 +258,7 @@ What is open:
 - **An attribute binding never removed its attribute.** `null`, `undefined` and `false` were written as those
   words, and nine of the ten catalogues gave every unselected row `aria-current="false"` for want of a way to have
   none. Since then a binding that gives `null` or `undefined` leaves its attribute out
-  ([Attribute Bindings](../templates.md#attribute-bindings)).
+  ([Attribute Bindings](https://thanejs.dev/docs/guide/templates#attributes)).
 - **`optimistic()` is not what most sessions reached for.** The brief's rule is that a line keeps the user's
   choice until a cart read that was asked after its save has arrived, with several saves of one line in the air.
   Thane's reference cart does it with `optimistic()` and a count of the changes to each line; two of the ten

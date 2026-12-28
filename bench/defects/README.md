@@ -136,7 +136,7 @@ gzip and with Brotli: a counter, which is the least a framework ships, and the r
 three arms that Vite builds are scored without its minifier, and are built with it here; Vite's module-preload
 polyfill is left out. Thane's and Angular's production builds are minified as they are scored. A reference app's
 bundle holds the app, what it uses of its framework, and the fake backend's client. Svelte's counter is built the same way, from `toolchains/svelte`. The figures are in
-[the comparison page](../../docs/comparison.md#size).
+[App Size](https://thanejs.dev/benchmarks/app-size), on the site.
 
 ## Commands
 

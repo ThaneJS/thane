@@ -26,7 +26,7 @@ This compiles the compiler and runtime into `dist/`, with the contracts they sha
 
 Bun parses, bundles, splits and minifies what the compiler emits, so another Bun is another output. Each version of
 Thane is therefore made for one version of Bun: `engines.bun` in `package.json` names it exactly, a command that
-builds starts on no other ([The Bun a Thane Builds With](../cli.md#the-bun-a-thane-builds-with)), and a new Bun
+builds starts on no other ([The Bun a Thane Builds With](https://thanejs.dev/docs/reference/cli#bun)), and a new Bun
 reaches users with a new version of Thane.
 
 1. Take the measurements to compare with, on the Bun you have: `bun run bench --label before --quick --only 01` and

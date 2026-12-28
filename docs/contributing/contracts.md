@@ -123,7 +123,7 @@ components must be rebuilt with the matching version.
   value declares it once (`const _pf = __pf(_ctx.props)`), and each such binding subscribes to it as to a signal.
   A component that reads no prop so, and a parent whose props read no signal, bundle none of the three.
 - `__ac((run) => async (signal) => …) → AsyncComputed`: an async computed
-  ([Async Computeds](../api-reference.md#async-computeds)). The argument makes the computed's function for a run,
+  ([Async Computeds](https://thanejs.dev/docs/reference/async-computed)). The argument makes the computed's function for a run,
   and compiled code writes that function with the run's two calls around each `await`:
   `run.a(await run.p(promise))`. `run.p(value)` ends the tracking of the stretch that is about to yield, and
   `run.a(value)` starts it again once the function resumes, or throws the run's abort when the run was overtaken;
@@ -144,7 +144,7 @@ components must be rebuilt with the matching version.
   Each is an ordinary `__bindIf` over the computed's `error` and `loading` signals (`failed` over `error` alone), with
   two anchors of its own.
 - `__opt() → (computed, next, options?) => void`: the optimistic values of one call of an action
-  ([Actions](../api-reference.md#actions)). The compiled function of an action takes it before anything else of
+  ([Actions](https://thanejs.dev/docs/reference/action)). The compiled function of an action takes it before anything else of
   it runs, `const _o = __opt();` (`_o1`… where the file writes `_o`), and each `user.optimistic(next, options?)`
   written in that function, at any depth, is `_o(user, next, options?)`. `action()` sets the call that is starting around the start of
   its function, which is where `__opt()` finds it; the call ends its values when the function throws (they are

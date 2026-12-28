@@ -1,9 +1,14 @@
 # Getting Started
 
-## Prerequisites
+From an empty folder to an app with state, a list, loaded data and pages. Each part ends with a link to its page on
+[thanejs.dev](https://thanejs.dev/docs), which has more, and examples that run.
 
-- [Bun](https://bun.sh) 1.5.0, the version this Thane builds with ([each Thane has its own](cli.md#the-bun-a-thane-builds-with)).
-  Where there is only Node and npm, `npm install --save-dev bun@1.5.0` puts it in the project
+## Install
+
+You need [Bun](https://bun.sh) 1.5.0, exactly: each version of Thane builds with one version of Bun. Where there is
+only Node and npm, `npm install --save-dev bun@1.5.0` puts it in the project.
+
+→ [Installation](https://thanejs.dev/docs/start/installation)
 
 ## A New Project
 
@@ -14,176 +19,228 @@ bun install
 bun run dev
 ```
 
-`thane init` writes the files below: an app component that counts clicks, the store that holds the count, and
-`AGENTS.md`, the guide to Thane that a coding agent reads before it works on the app.
-`thane generate component src/app/user-card` adds a component in `src/app/user-card/`: the path is from the folder
-the command runs in ([CLI](cli.md#thane-generate-component)).
+Open `http://localhost:4200`. The page has a button that counts its clicks, and follows your edits as you save them,
+with its state kept.
 
-## Installation
+`thane init` writes nine files. The app starts in `src/main.ts`, its first component is
+`src/app/app.component.ts`, and `AGENTS.md` is the guide that a coding agent reads before it works on the app.
 
-In a project of your own:
-
-```bash
-bun add thane
-```
-
-Extend Thane's TypeScript configuration in your `tsconfig.json`:
+In a project of your own, run `bun add thane`, write an `index.html` and a `src/main.ts`, and extend Thane's
+`tsconfig.json`:
 
 ```json
 { "extends": "thane/tsconfig.json" }
 ```
 
-It holds the strict options and the folders a project's code is in: `src`, and `.thane/types`, where `thane dev`,
-`build`, `serve`, `check` and `types` write hidden type files (the route types that make `navigate()` and a page's route
-type-safe). The types of `.css` imports come with `thane` itself.
-Your own options go next to `extends`, and override its.
+→ [Quick start](https://thanejs.dev/docs/start/quick-start) ·
+[Project layout](https://thanejs.dev/docs/start/project-layout)
 
-## Project Structure
+## A Component
 
-A project `thane init` creates looks like this:
-
-```
-my-app/
-  .gitignore
-  AGENTS.md
-  index.html
-  package.json
-  tsconfig.json
-  src/
-    main.ts
-    app/
-      app.component.ts
-      app.component.css
-      app.store.ts
-```
-
-`src/main.ts` and `index.html` are where the CLI looks by default; `--entry` and `--html` (or the config file) point elsewhere.
-A component lives in a folder of its name, its stylesheet next to it, as `thane generate component` writes them. A
-store is a module of signals that components import ([State Management](state-management.md)). `bun run check`
-reports everything a build would, without building ([`thane check`](cli.md#thane-check)).
-
-### `index.html`
-
-The page that loads the app. The build writes it to `dist/` with a `<script>` for the compiled entry, so you don't add one yourself:
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>my-app</title>
-  </head>
-  <body></body>
-</html>
-```
-
-### `src/main.ts`
-
-The application entry point mounts the root component:
+A component is a function that runs once and returns its markup. Its name gives its element: `PriceTag` is
+`<price-tag>`.
 
 ```typescript
+// src/app/price-tag/price-tag.component.ts
+import { css, defineComponent, html } from 'thane';
+
+export const PriceTag = defineComponent<{ amount: number }>(({ props }) => ({
+  template: html`<strong>${props.amount.toFixed(2)}</strong>`,
+  styles: css`
+    strong {
+      color: seagreen;
+    }
+  `,
+}));
+```
+
+Another component shows it with a call, `${PriceTag({ amount: 3.5 })}`. Its styles apply to it alone. `mount()` in
+`src/main.ts` puts the first component on the page:
+
+```typescript
+// src/main.ts
 import { mount } from 'thane';
 import { App } from './app/app.component.js';
 
 mount(App);
 ```
 
-`mount()` renders the component into `document.body` by default. Pass a `target` option for a different element:
+→ [Components](https://thanejs.dev/docs/guide/components) · [Props](https://thanejs.dev/docs/guide/props) ·
+[Styling](https://thanejs.dev/docs/guide/styling)
+
+## State
+
+A signal holds a value. `cups()` reads it, and `cups(2)` writes it. A `computed()` is worked out from others.
 
 ```typescript
-mount(App, { target: document.getElementById('app')! });
-```
+// src/app/order/order.component.ts
+import { computed, defineComponent, html, signal } from 'thane';
+import { PriceTag } from '../price-tag/price-tag.component.js';
 
-### A Component
+export const Order = defineComponent(() => {
+  const cups = signal(1);
+  const total = computed(() => cups() * 3.5);
 
-Define a component with `defineComponent`. The compiler derives its selector, the name of its host element, from
-the name it is exported under (`Counter` → `counter`):
-
-```typescript
-import { defineComponent, signal, html } from 'thane';
-
-export const Counter = defineComponent(() => {
-  const count = signal(0);
   return html`
-    <div>
-      <h1>Count: ${count()}</h1>
-      <button @click=${count(count() + 1)}>+</button>
-      <button @click=${count(count() - 1)}>−</button>
-      <button @click=${count(0)}>Reset</button>
-    </div>
+    <button @click=${cups(cups() + 1)}>Another cup</button>
+    <p>${cups()} cups: ${PriceTag({ amount: total() })}</p>
   `;
 });
 ```
 
-A setup that has nothing but its template returns the template; one with styles or lifecycle hooks returns an object,
-`{ template, styles, onMount }` ([Components](components.md)). A handler is a function, or a call that runs on the event,
-as here.
+A click writes `cups`, and the two places that follow it are updated. Nothing else runs. With
+`const total = cups() * 3.5`, the total would be worked out once and stay: that is a build error, and the message is
+the line to write.
 
-`html` is imported like the rest: it and the other template markers (`css`, `when`, `repeat`) exist only at build time, where the compiler turns them into DOM code, so they add nothing to the bundle.
+→ [Signals](https://thanejs.dev/docs/guide/signals) · [Computed values](https://thanejs.dev/docs/guide/computed) ·
+[Events](https://thanejs.dev/docs/guide/events)
 
-## Running the Dev Server
+## A List
 
-```bash
-thane dev
+`repeat()` shows an array. Give it the property that tells its items apart, and each row stays with its item.
+`bind:value` ties a field to a signal.
+
+```typescript
+// src/app/tasks/tasks.component.ts
+import { defineComponent, html, repeat, signal } from 'thane';
+
+export const Tasks = defineComponent(() => {
+  const tasks = signal<{ id: number; title: string }[]>([]);
+  const title = signal('');
+  const add = () => {
+    tasks([...tasks(), { id: Date.now(), title: title() }]);
+    title('');
+  };
+
+  return html`
+    <form @submit.prevent=${add}>
+      <input bind:value=${title} aria-label="New task" />
+      <button disabled=${title() === ''}>Add</button>
+    </form>
+    <ul>
+      ${repeat(tasks(), (task) => html`<li>${task.title}</li>`, { key: 'id' })}
+    </ul>
+  `;
+});
 ```
 
-This starts a development server at `http://localhost:4200` with:
+→ [Lists](https://thanejs.dev/docs/guide/lists) · [Forms](https://thanejs.dev/docs/guide/forms)
 
-- A rebuild whenever a source file changes, after which the open pages update in place: a changed component is
-  swapped with its state kept, and a change that cannot be swapped reloads them ([CLI](cli.md#thane-dev))
-- Source maps enabled
-- Browser errors relayed to the terminal — `console.error`, uncaught errors and unhandled rejections
-- The lint rules and the type check, reported as you work
+## A Condition
 
-## Building for Production
+`when()` shows a template while its condition is true, and another one, if you give it, while it is not:
 
-```bash
-thane build --prod
+```typescript
+html`${when(tasks().length > 0, html`<p>${tasks().length} to do</p>`, html`<p>All done</p>`)}`;
 ```
 
-Output goes to `dist/` by default. Production builds include:
+→ [Conditionals](https://thanejs.dev/docs/guide/conditionals)
 
-- Template and selector minification
-- `console.*` calls stripped
-- Tree-shaking of unused exports
-- Code splitting for lazy-loaded routes
-- Content-hashed filenames
+## Loading Data
 
-## Serving a Production Build
+An `async` computed loads its value, and loads again when a signal that it read changes. `when()` shows how far it
+is:
 
-```bash
-thane serve --prod
+```typescript
+// src/app/people/people.component.ts
+import { computed, defineComponent, html, repeat, signal, when } from 'thane';
+
+type Person = { id: string; name: string };
+
+export const People = defineComponent(() => {
+  const query = signal('');
+  const people = computed(async (abort) => {
+    const response = await fetch(`/api/people?q=${encodeURIComponent(query())}`, { signal: abort });
+    if (!response.ok) throw new Error(`The server answered ${response.status}`);
+    return (await response.json()) as Person[];
+  });
+
+  return html`
+    <input bind:value=${query} aria-label="Search" />
+    ${when(
+      people,
+      (found) => html`
+        <ul>
+          ${repeat(found, (person) => html`<li><a href="/people/${person.id}">${person.name}</a></li>`, { key: 'id' })}
+        </ul>
+      `,
+      { loading: html`<p>Loading</p>`, failed: html`<p>${people.error()?.message}</p>` },
+    )}
+  `;
+});
 ```
 
-Builds the app and serves the `dist/` directory, rebuilding on changes. A path without a file is answered with
-`index.html`, so every route opens.
+Each keystroke cancels the request before it, and the newest answer wins. A change that is saved is an `action()`.
 
-## Publishing
+→ [Loading data](https://thanejs.dev/docs/guide/loading-data) ·
+[Saving data](https://thanejs.dev/docs/guide/saving-data)
 
-An app needs no server of its own. `dist/` is files, and the browser loads the data: put the folder on any static host,
-and set `index.html` as its answer for a path without a file (many hosts call it a rewrite, or a single-page app).
-`thane build --prod --prerender` also writes a page for each route, with its content and its head
-([Prerendering](cli.md#prerendering)).
+## Pages
 
-A server is for what files cannot do: an API of your own, a key that must stay secret, or a real 404 status. The
-guide that `thane init` puts at the root of a project, `AGENTS.md`, has a whole one of twenty lines.
+A route table gives each page its address. A page can load its data before it shows, and links are plain `<a href>`:
 
-## Checking
+```typescript
+// src/routes.ts
+import { defineRoutes } from 'thane/router';
 
-```bash
-thane check
+export default defineRoutes({
+  '/': { component: () => import('./app/people/people.component.js').then((m) => m.People) },
+  '/people/:id': { component: () => import('./pages/person.page.js').then((m) => m.PersonPage) },
+  notFound: { component: () => import('./pages/missing.page.js').then((m) => m.MissingPage) },
+});
 ```
 
-Reports what a build would, without building: type errors, the [lint rules](lint-rules.md) and template errors, each with what to write instead. An error fails the command. `thane check --json` prints one JSON object for each, for a script or an AI agent to read: see the [CLI Reference](cli.md#thane-check).
+```typescript
+// src/pages/person.page.ts
+import { definePage, html } from 'thane';
 
-`thane dev` and `thane build` run the same type check before they compile, and a type error fails the build: no bundle is written. `--no-strict-type-check` prints type errors as warnings and builds anyway.
+export const PersonPage = definePage(
+  '/people/:id',
+  async ({ params }, abort) => {
+    const response = await fetch(`/api/people/${params.id}`, { signal: abort });
+    if (response.status === 404) return null; // the notFound page
+    if (!response.ok) throw new Error(`The server answered ${response.status}`);
+    return (await response.json()) as { name: string };
+  },
+  ({ data }) => html`<h1>${data.name}</h1><a href="/">Everyone</a>`,
+);
+```
 
-## What's Next?
+`mount(routes)` in `src/main.ts` starts the app. With a frame around the pages, a component that has a
+`<router-outlet>` in its template, it is `mount(Shell, { routes })`.
 
-- [Signals](signals.md) — reactive primitives
-- [Components](components.md) — component model and lifecycle
-- [Templates](templates.md) — template syntax and bindings
-- [Async Data](async.md) — values that are loaded and changes that are saved
+→ [Routing](https://thanejs.dev/docs/guide/routing)
+
+## Check
+
+```bash
+bun run check
+```
+
+It reports type errors, mistakes in state and templates, and links that no route answers, each with the line to
+write. `Check passed.` is the end of a run that found none. `thane dev` and `thane build` make the same checks, and
+an error stops the build.
+
+→ [Every error, with its fix](https://thanejs.dev/errors), also in this repository: [Lint Rules](lint-rules.md)
+
+## Build
+
+```bash
+bun run build
+```
+
+`dist/` is then the whole app, as files for any static host. Have the host answer an address that is no file with
+`index.html`. `bun run serve` shows the same build on your machine, and `thane build --prod --prerender` also writes
+the content of each page into its file.
+
+→ [Building](https://thanejs.dev/docs/guide/building) ·
+[Deploy to a static host](https://thanejs.dev/docs/recipes/deploy-to-a-static-host) ·
+[Prerendering](https://thanejs.dev/docs/guide/prerendering)
+
+## Next
+
+- [The tutorial](https://thanejs.dev/learn), written in the browser, one step at a time
+- [The tour](https://thanejs.dev/docs/start/tour), each part of Thane in ten minutes
+- [The playground](https://thanejs.dev/playground), with nothing to install
 
 ← [Back to Docs](README.md)

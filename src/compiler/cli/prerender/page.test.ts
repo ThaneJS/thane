@@ -3,7 +3,6 @@
  * browser's side of it, and the app's, are in e2e/tests/prerender.spec.ts.
  */
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import {
   comparablePath,
   inlineStylesheets,
@@ -287,9 +286,10 @@ describe('the script of a prerendered page', () => {
     const code = (path: string) => pageScript(path).replace(/^<script data-path="[^"]*">/, '<script>');
     expect(code('/about')).toBe(`<script>${PAGE_SCRIPT}</script>`);
     expect(code('/"><b>/&/über')).toBe(`<script>${PAGE_SCRIPT}</script>`);
-    // The hash in docs/cli.md is this script's
+    // The policies of published sites hold this hash, and thanejs.dev/docs/guide/prerendering#hosting gives it. When
+    // the script has to change, change the hash here and there, and say so in the changelog
     const hash = new Bun.CryptoHasher('sha256').update(PAGE_SCRIPT).digest('base64');
-    expect(readFileSync('docs/cli.md', 'utf8')).toContain(`'sha256-${hash}'`);
+    expect(hash).toBe('afJzGhWAfhS8tRgXtMZt5NasInRBgriYf61BF9dmYTs=');
   });
 
   test('stops a form from posting itself until the app has taken the page over', () => {

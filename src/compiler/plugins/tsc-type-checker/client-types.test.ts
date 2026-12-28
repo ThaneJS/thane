@@ -6,7 +6,7 @@
  * That file used to be a copy of the package's client.d.ts (`declare module '*.css'`). Any
  * other way of including the package file then put the declaration in the program twice, and the
  * check failed with TS2300 (duplicate identifier) unless the project set skipLibCheck: the
- * documented setup, `"types": ["thane/client"]` (docs/getting-started.md), and a
+ * documented setup, `"types": ["thane/client"]`, and a
  * `/// <reference path>` in the `thane` declarations. Now the generated file is one
  * `/// <reference path>` to the package's client.d.ts, so the declaration exists once.
  *

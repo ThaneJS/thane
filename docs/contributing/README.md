@@ -19,6 +19,11 @@ Thanks for your interest in contributing! This guide covers everything you need.
    ([Testing](testing.md)). A pull request is checked with the same command.
 4. Open a pull request against `master`.
 
+What a user reads is on [thanejs.dev](https://thanejs.dev/docs), which has
+[a repository of its own](https://github.com/thanejs/thane-site): a change that an app can notice needs its page there
+as well. Here it needs its entry in the changelog, and in [Lint Rules](../lint-rules.md) or
+[Reactivity Rules](../reactivity-rules.md) when it is about one of those.
+
 ## Reporting Issues
 
 Use the [GitHub issue tracker](https://github.com/thanejs/thane/issues) to report bugs or request features. Include reproduction steps and the Thane version when filing bugs.

@@ -17,9 +17,11 @@
  * - a page names a THANE code that errors.ts does not have, or errors.ts has one no page under docs/ names;
  * - a code of errors.ts has no entry in docs/lint-rules.md under the anchor its diagnostics link to
  *   (`<a id="thane404"></a>` above a heading that starts with the code);
- * - a block imports a name `thane` or `thane/router` does not export, or an export is missing from
- *   docs/api-reference.md;
+ * - a block imports a name `thane` or `thane/router` does not export;
  * - a page gives a number of lint rules that is not the number registered in rules/index.ts.
+ *
+ * The guides and the page of each export are on thanejs.dev, and its repository checks them: there, an export
+ * without a page fails.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -327,16 +329,6 @@ describe('the docs show what the compiler accepts', () => {
     expect(checkImports(pages)).toEqual([]);
   });
 
-  test('every export has an entry in docs/api-reference.md', () => {
-    const reference = pages.find((page) => page.path === 'docs/api-reference.md')!.text;
-    const missing = Object.entries(ENTRIES).flatMap(([name, entry]) =>
-      [...exportsOf(entry)]
-        .filter((exported) => !new RegExp(`\\b${exported}\\b`).test(reference))
-        .map((exported) => `${exported} (from '${name}')`),
-    );
-    expect(missing).toEqual([]);
-  });
-
   test('a page that counts the lint rules gives the number registered', () => {
     const wrong = pages.flatMap((page) =>
       [...page.text.matchAll(/\b(\d+)\s+lint rules\b/g)]
@@ -432,7 +424,7 @@ describe('the docs check itself', () => {
   });
 
   test('fails on a real page that has been given a form the compiler refuses', () => {
-    const real = readPages().find((p) => p.path === 'docs/components.md')!;
+    const real = readPages().find((p) => p.path === 'docs/getting-started.md')!;
     const changed = { ...real, text: `${real.text}\n\n\`\`\`ts\n${DEFAULT_EXPORT}\n\`\`\`\n` };
     const added = checkBlocks([changed]).filter((problem) => !checkBlocks([real]).includes(problem));
     expect(added).toHaveLength(1);
