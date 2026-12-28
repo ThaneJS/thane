@@ -4,9 +4,9 @@
 
 # Thane
 
-### If it builds, it updates
+### Level with hand-written JavaScript. And if it builds, it updates.
 
-**The compile-time component framework · Zero virtual DOM · About 1 KB for a counter**
+**A TypeScript UI framework whose compiler does the work · No virtual DOM · About 1 KB for a counter**
 
 [![package version](https://img.shields.io/npm/v/thane?style=flat-square&color=cb3837&label=package)](https://www.npmjs.com/package/thane)
 [![license](https://img.shields.io/github/license/thanejs/thane?style=flat-square&color=blue)](https://github.com/thanejs/thane/blob/master/LICENSE)
@@ -15,22 +15,31 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/thanejs/thane/ci.yml?branch=master&style=flat-square&label=tests)](https://github.com/thanejs/thane/actions)
 [![js-framework-benchmark](https://img.shields.io/badge/js--framework--benchmark-4th_of_213-brightgreen?style=flat-square)](https://krausest.github.io/js-framework-benchmark/2026/chrome158.html)
 
-<br />
-
-A reactive mistake usually builds, runs, and shows a page that is right until the state changes.<br/>
-Thane's build **refuses the mistakes it can read**, each with a code and the line to write instead,<br/>
-and compiles the rest into **plain DOM code**: template cloning, direct DOM navigation<br/>
-and fine-grained signal subscriptions, so the browser does the least work it can.
-
-<br />
-
-[Quick Start](#-quick-start) · [Developer Docs](docs/README.md) · [How Thane Compares](docs/comparison.md) · [Benchmark Results](https://krausest.github.io/js-framework-benchmark/current.html) · [Thane for Agents](docs/thane-for-agents.md) · [Contributing](docs/contributing/README.md)
+**[Website](https://thanejs.dev)** · **[Docs](https://thanejs.dev/docs)** · **[Tutorial](https://thanejs.dev/learn)** · **[Playground](https://thanejs.dev/playground)** · **[Benchmarks](https://thanejs.dev/benchmarks)**
 
 </div>
 
-<br />
+## 🏁 The fastest framework in the public benchmark
 
----
+**First of the 127 entries without a note, and 4th of all 213**, in the
+[official results of js-framework-benchmark for Chrome 158](https://krausest.github.io/js-framework-benchmark/2026/chrome158.html):
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/benchmark-dark.svg" />
+  <img src="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/benchmark-light.svg" alt="Duration relative to the fastest in js-framework-benchmark, Chrome 158: Vanilla JS 1.03, Thane 0.2.0 1.03, Vue Vapor 1.11, Solid 1.13, Svelte 1.18, Vue 1.28, Preact 1.30, Angular 1.50, React 1.55" width="600" />
+</picture>
+
+</div>
+
+A note marks, for example, an app that changes the DOM by hand, which is a framework's work. The three entries ahead of
+Thane have one, and two of them are plain JavaScript.
+
+The same app is a download of **3.9 KB** in Thane and 51.4 KB in React, compressed. The entry measured is Thane 0.2.0,
+and 0.4 is level with it in speed.
+
+**→ [Every operation, and how it is measured](https://thanejs.dev/benchmarks/js-framework-benchmark)** · [the latest results](https://krausest.github.io/js-framework-benchmark/current.html)
 
 <br />
 
@@ -69,11 +78,41 @@ src/search.ts:12:22 - error THANE437: No route of the app has the path `/product
 One command, `thane check`, reads your state, your async code, your links and your types, and gives you or your coding
 agent the line to write instead.
 
-**[34 rules, each one tested](docs/reactivity-rules.md)** · [How Thane compares](docs/comparison.md) · [The defect benchmark](docs/benchmarks/defects.md) · [What it does not catch](docs/known-limitations.md)
+**→ [Every error, with its fix](https://thanejs.dev/errors)** · [the 34 rules behind them](https://thanejs.dev/docs/reference/reactivity-rules) · [what the build does not catch](https://thanejs.dev/docs/concepts/known-limitations#not-reported)
 
 <br />
 
-## ✨ What the compiler does with what builds
+## 🚀 Quick Start
+
+```bash
+bunx thane init my-app
+cd my-app && bun install && bun run dev
+```
+
+A component is a function that runs once. A signal is its state, and the page follows it:
+
+```typescript
+import { defineComponent, signal, mount, html } from 'thane';
+
+export const MyCounter = defineComponent(() => {
+  const count = signal(0);
+  return html`<button @click=${count(count() + 1)}>Count: ${count()}</button>`;
+});
+
+mount(MyCounter);
+```
+
+- **Bun.** Thane builds with [Bun](https://bun.sh) 1.5.0. Where there is only Node and npm, `npm install thane` and
+  `npm install --save-dev bun@1.5.0` put both in the project, and its npm scripts run `thane`.
+- **Coding agents.** `thane init` puts `AGENTS.md` at the root of the project: every form the compiler accepts and the
+  errors with their fixes, in 3,000 words. `npx skills add thanejs/thane` gives an agent the same guide in a folder
+  that has no Thane in it yet. [More for agents](https://thanejs.dev/agents)
+
+**→ [Getting Started](docs/getting-started.md)**, in this repository · [Quick start on the site](https://thanejs.dev/docs/start/quick-start) · [the tutorial](https://thanejs.dev/learn)
+
+<br />
+
+## ⚙️ What the compiler does
 
 <table>
 <tr>
@@ -117,30 +156,9 @@ __b: (_ctx, _ns, _subs) => {
 </table>
 
 > **No virtual DOM.** No runtime template compiler. No tree to diff: only a keyed list compares anything, its keys.<br/>
-> The compiler traces every binding at build time and generates the exact DOM operations needed — nothing more.
+> The compiler traces every binding at build time and generates the exact DOM operations needed, and nothing more.
 
-<br />
-
-## 🏁 Where Thane Stands in js-framework-benchmark
-
-<div align="center">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/benchmark-dark.svg" />
-  <img src="https://raw.githubusercontent.com/thanejs/thane/HEAD/docs/assets/benchmark-light.svg" alt="Duration relative to the fastest in js-framework-benchmark, Chrome 158: Vanilla JS 1.03, Thane 0.2.0 1.03, Vue Vapor 1.11, Solid 1.13, Svelte 1.18, Vue 1.28, Preact 1.30, Angular 1.50, React 1.55" width="600" />
-</picture>
-
-</div>
-
-Thane is **4th of 213** implementations in the
-[official results for Chrome 158](https://krausest.github.io/js-framework-benchmark/2026/chrome158.html): over the nine
-operations it takes 1.03 times as long as the fastest result of each, as the benchmark's weighted mean counts them. The
-three above it, two of them plain JavaScript, are marked there as using manual DOM manipulations, and Thane is not. The
-chart shows each framework's fastest entry without an added library.
-
-The entry measured is Thane 0.2.0, and 0.4 is level with it in speed.
-[The latest results](https://krausest.github.io/js-framework-benchmark/current.html) are a preview of the next official
-ones.
+**→ [How the compiler works](https://thanejs.dev/docs/concepts/how-the-compiler-works)** · [what ends up in the file](https://thanejs.dev/docs/concepts/what-ships)
 
 <br />
 
@@ -195,39 +213,10 @@ routing, and a type error stops the build.
 </tr>
 </table>
 
-<br />
+For a site, `thane build --prod --prerender` writes each page with the content the app shows on it, and the app takes it
+over when its script has arrived ([Prerendering](https://thanejs.dev/docs/guide/prerendering)).
 
-## 📦 Quick Start
-
-```bash
-bunx thane init my-app
-cd my-app && bun install && bun run dev
-```
-
-The package ships a guide for coding agents, `AGENTS.md`, and `thane init` puts it at the root of the project: every form the compiler accepts, how to run, build and publish an app, and the errors with their fixes, in under 3,000 words. `npx skills add thanejs/thane` gives an agent the same guide in a folder that has no Thane in it yet.
-
-Thane builds with [Bun](https://bun.sh) 1.5.0. Where there is only Node and npm, `npm install thane` and `npm install --save-dev bun@1.5.0` put both in the project, and its npm scripts run `thane`.
-
-Or in a project of your own, `bun add thane`, and:
-
-```typescript
-import { defineComponent, signal, mount, html } from 'thane';
-
-export const MyCounter = defineComponent(() => {
-  const count = signal(0);
-  return html`<button @click=${count(count() + 1)}>Count: ${count()}</button>`;
-});
-
-mount(MyCounter);
-```
-
-The compiler derives the selector from the export name (`MyCounter` → `my-counter`) and compiles the template to DOM operations at build time. A component's CSS is scoped to it by the build.
-
-For a site, `thane build --prod --prerender` writes each page with the content the app shows on it: the browser
-paints the page from its one file, and the app takes it over when its script has arrived. An app built without
-the option pays nothing for it. See [Prerendering](docs/cli.md#prerendering).
-
-**→ [Full Getting Started Guide](docs/getting-started.md)**
+**→ [All of the docs](https://thanejs.dev/docs)** · [Thane beside React, Vue, Svelte, Solid and Angular](https://thanejs.dev/compare) · [what Thane does not do](https://thanejs.dev/docs/concepts/known-limitations)
 
 <br />
 
@@ -237,35 +226,20 @@ the option pays nothing for it. See [Prerendering](docs/cli.md#prerendering).
 |:------:|:-------:|:------:|:----:|
 | 120+   | 117+    | 17.2+  | 120+ |
 
+**→ [What sets these versions](https://thanejs.dev/docs/reference/browser-support)**
+
 <br />
 
 ## 📖 Learn More
 
-<table>
-<tr>
-<td width="33%" align="center">
-
-### [Developer Docs](docs/README.md)
-
-Complete framework reference — signals, components, templates, directives, routing, styling, CLI, and more.
-
-</td>
-<td width="33%" align="center">
-
-### [Contributing](docs/contributing/README.md)
-
-Set up the dev environment, run tests, understand the architecture, and submit PRs.
-
-</td>
-<td width="33%" align="center">
-
-### [License](LICENSE)
-
-MIT © Tim Louw
-
-</td>
-</tr>
-</table>
+| | |
+|:--|:--|
+| [Tutorial](https://thanejs.dev/learn) | Write your first components in the browser, one step at a time |
+| [Docs](https://thanejs.dev/docs) | Guides, recipes, and a page for each export, with examples that run |
+| [Examples](https://thanejs.dev/examples) | Three whole apps to read, run and change |
+| [In this repository](docs/README.md) | A start, the lint rules, the reactivity rules and the benchmarks |
+| [Contributing](docs/contributing/README.md) | Set up the repository, run the tests, and how the compiler and the runtime are laid out |
+| [License](LICENSE) | MIT © Tim Louw |
 
 <br />
 
