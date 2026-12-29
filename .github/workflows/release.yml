@@ -1,4 +1,4 @@
-# Publishes a version to npm when its tag is pushed, and then makes its GitHub release.
+# Publishes a version to npm when its tag is pushed, and then makes its GitHub release. The tag has to be on master.
 # npm trusts this file by its name (npmjs.com, the package's settings, "Trusted publishing"): no token is stored.
 name: Release
 
@@ -31,6 +31,14 @@ jobs:
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
+          # All branches with their history, for the next step
+          fetch-depth: 0
+      - name: The tag is on master
+        run: |
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/master; then
+            echo "::error::$TAG is not on master, so it is not published"
+            exit 1
+          fi
       - name: The tag is the version in package.json
         run: test "$(jq -r .version package.json)" = "$TAG"
       # Waits for a run that is still going
