@@ -3,8 +3,8 @@
  * (`runCheck`: the type check, the lint rules and the template compiler), and what the build prints for it is
  * compared with what the page shows.
  *
- * An example is a fenced `ts` block that holds whole files. A line that is only `// store.ts` starts the file
- * `src/store.ts`; what comes before the first such line, or a block without one, is `src/main.ts`, the entry.
+ * An example is a fenced `ts` block that holds whole files. A line that is only `// stores/User.ts` starts the
+ * file `src/stores/User.ts`; what comes before the first such line, or a block without one, is `src/main.ts`, the entry.
  * A `text` block right after an example is what the build prints for it, so the example is one that fails;
  * an example without one has to pass the check with nothing reported, warnings included.
  *

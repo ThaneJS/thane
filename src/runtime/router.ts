@@ -231,7 +231,7 @@ export type RouteMetaInput<M = RouteMeta> = M | ((route: UntypedRouteContext) =>
  *
  * ```ts
  * const Routes = defineRoutes({
- *   '/':      { component: () => import('./pages/home.js').then((m) => m.HomePage), meta: { title: 'Home' } },
+ *   '/':      { component: () => import('./pages/Home.js').then((m) => m.HomePage), meta: { title: 'Home' } },
  *   notFound: { component: () => import('./pages/404.js').then((m) => m.NotFound), meta: { title: 'Not found', robots: 'noindex' } },
  * });
  * ```
@@ -449,13 +449,13 @@ type CheckRoute<R, C extends CustomMetaFields> = R extends { meta: infer M }
  * ```ts
  * const Routes = defineRoutes(
  *   {
- *     '/':          { component: () => import('./pages/home.js').then((m) => m.HomePage) },
- *     '/about':     { component: () => import('./pages/about.js').then((m) => m.AboutPage), meta: { title: 'About', author: 'Ada' } },
+ *     '/':          { component: () => import('./pages/Home.js').then((m) => m.HomePage) },
+ *     '/about':     { component: () => import('./pages/About.js').then((m) => m.AboutPage), meta: { title: 'About', author: 'Ada' } },
  *     '/users/:id': {
- *       component: () => import('./pages/user.js').then((m) => m.UserPage),
+ *       component: () => import('./pages/User.js').then((m) => m.UserPage),
  *       meta: (route) => ({ title: `User ${route.params.id}` }),
  *     },
- *     notFound:     { component: () => import('./pages/not-found.js').then((m) => m.NotFound), meta: { title: 'Not found', robots: 'noindex' } },
+ *     notFound:     { component: () => import('./pages/NotFound.js').then((m) => m.NotFound), meta: { title: 'Not found', robots: 'noindex' } },
  *   },
  *   {
  *     meta: { siteUrl: 'https://example.com', title: 'Example', titleTemplate: '%s | Example', description: '…' },

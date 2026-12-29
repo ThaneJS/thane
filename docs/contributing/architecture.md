@@ -136,7 +136,7 @@ Three more plugins have no part in compiling. `AnalyzePlugin` (with `--analyze`)
   modules are component files that export nothing else (`isSwappable`).
 - **The update.** `hotUpdatePlan` runs each changed module and every module that imports one, up to those component
   files, each after the modules it imports; a changed stylesheet runs the modules that import it. Each is bundled on
-  its own as CommonJS, with every other import left to the page (`require('__thane_module__:src/store.ts')`), and sent
+  its own as CommonJS, with every other import left to the page (`require('__thane_module__:src/stores/Cart.ts')`), and sent
   with the package bindings it reads. It is compiled as the build compiled the file, with the type source of that
   rebuild's type check. Its `import()` of a project module is asked of the page
   (`globalThis.__thaneHot.import('src/page.ts')`; `pageLazyImports`), and the update names those modules. A change

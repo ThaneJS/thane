@@ -13,22 +13,22 @@ const [, example, output] = /```typescript\n([\s\S]*?)```\n\n```text\n([\s\S]*?)
 
 const check = async (search: string): Promise<string> => {
   const printed = await checkFiles({
-    'src/search.ts': search,
-    'src/api.ts': `export interface Product { id: string; name: string }
+    'src/components/Search.ts': search,
+    'src/services/Api.ts': `export interface Product { id: string; name: string }
 export const api = {
   search: async (query: string, signal: AbortSignal): Promise<Product[]> =>
     (await fetch('/api/products?q=' + encodeURIComponent(query), { signal })).json() as Promise<Product[]>,
 };
 `,
-    'src/product.ts': `import { definePage, html } from 'thane';
+    'src/pages/Product.ts': `import { definePage, html } from 'thane';
 export const ProductPage = definePage('/products/:id', ({ route }) => html\`<h1>\${route.params.id}</h1>\`);
 `,
     'src/main.ts': `import { mount } from 'thane';
 import { defineRoutes } from 'thane/router';
 mount(defineRoutes({
-  '/': { component: () => import('./search.js').then((m) => m.Search) },
-  '/products/:id': { component: () => import('./product.js').then((m) => m.ProductPage) },
-  notFound: { component: () => import('./search.js').then((m) => m.Search) },
+  '/': { component: () => import('./components/Search.js').then((m) => m.Search) },
+  '/products/:id': { component: () => import('./pages/Product.js').then((m) => m.ProductPage) },
+  notFound: { component: () => import('./components/Search.js').then((m) => m.Search) },
 }));
 `,
   });

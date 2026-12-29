@@ -51,7 +51,7 @@ two bugs of the kind that reaches users. **Thane refuses to build either one:**
 <!-- fails: THANE420 -->
 ```typescript
 import { computed, defineComponent, html, repeat, signal, when } from 'thane';
-import { api } from './api.js';
+import { api } from '../services/Api.js';
 
 export const Search = defineComponent(() => {
   const query = signal('');
@@ -69,9 +69,9 @@ export const Search = defineComponent(() => {
 ```
 
 ```text
-src/search.ts:6:9 - error THANE420: `products` is shown in a template, and nothing shows that it failed: no `failed` template, and no read of `products.error()`.
+src/components/Search.ts:6:9 - error THANE420: `products` is shown in a template, and nothing shows that it failed: no `failed` template, and no read of `products.error()`.
   fix: Give its `when()` one, `when(products, ready, { loading, failed })`, or show `products.error()`.
-src/search.ts:12:22 - error THANE437: No route of the app has the path `/product/…`.
+src/components/Search.ts:12:22 - error THANE437: No route of the app has the path `/product/…`.
   fix: Correct the path, or add its route: a link that something else than the app answers has `rel="external"`.
 ```
 
