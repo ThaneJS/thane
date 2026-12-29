@@ -117,12 +117,13 @@ export const comparablePath = (path: string): string => {
  * as the build wrote it when the app left it for another path, had not started on it, or showed its notFound or
  * error page there (a guard that said no shows the notFound page at the route's own path). A page on which the
  * router had mounted no page yet (a guard or a lazy page still waiting) is written with what the app showed
- * around it, if it showed anything.
+ * around it, if it showed anything. `elsewhere`: a visitor who opens the address is shown another page.
  */
-export const verdict = (snapshot: Snapshot, path: string): { write: boolean; note?: string } => {
+export const verdict = (snapshot: Snapshot, path: string): { write: boolean; note?: string; elsewhere?: true } => {
   if (comparablePath(snapshot.path) !== comparablePath(path)) {
     return {
       write: false,
+      elsewhere: true,
       note: `${path}: left as it was, as the app went to ${snapshot.path} when the build opened it`,
     };
   }
@@ -133,7 +134,11 @@ export const verdict = (snapshot: Snapshot, path: string): { write: boolean; not
     };
   }
   if (snapshot.route === 'notFound' || snapshot.route === 'error') {
-    return { write: false, note: `${path}: left as it was, as the app showed its ${snapshot.route} page there` };
+    return {
+      write: false,
+      elsewhere: true,
+      note: `${path}: left as it was, as the app showed its ${snapshot.route} page there`,
+    };
   }
   if (snapshot.route === '') {
     const waiting = 'no page was mounted on the route when the build read it (a guard or a lazy page still waiting)';

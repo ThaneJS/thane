@@ -228,7 +228,7 @@ mount(Shell, { routes: Routes });
     for (const key of Object.keys(saved)) process.env[key] = temp;
     const opening = build.prerender
       ? undefined
-      : spyOn(prerenderer, 'prerender').mockImplementation(async () => ({ written: [], notes: [] }));
+      : spyOn(prerenderer, 'prerender').mockImplementation(async () => ({ written: [], notes: [], tags: new Map() }));
     try {
       await runBuild(createTestBuildConfig(project, { isProd: true, sourcemap: false, ...build, prerender: true }));
     } finally {

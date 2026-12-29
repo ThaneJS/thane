@@ -253,7 +253,8 @@ export default defineBuild({
 The build runs it in Bun, on your machine: it can read files, ask a server with `fetch` and `await` the answer, and
 nothing of it goes into the app. The page loads `/docs/first-steps.json` like any other data. `thane dev` writes the
 files too, and again when `src/build.ts` or a file it read changes; the pages are written by `--prod`. `thane check`
-checks its types and does not run it. For Bun's own functions, install `@types/bun` and put
+checks its types and does not run it. With a `siteUrl` in the route table's `meta`, the build lists its pages in
+`sitemap.xml`. For Bun's own functions, install `@types/bun` and put
 `/// <reference types="bun" />` on its first line.
 
 → [Building](https://thanejs.dev/docs/guide/building) ·

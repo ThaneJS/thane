@@ -67,8 +67,18 @@ describe('static values', () => {
       twitter: { site: '@ex' },
     });
     expect(table.routes).toEqual([
-      { path: '/', meta: { description: 'Welcome to Example', handle: '@ex', locale: 'en_ZA' }, component: null },
-      { path: '/about', meta: { title: 'About Example', image: { url: '/a.png', width: 1200 } }, component: null },
+      {
+        path: '/',
+        meta: { description: 'Welcome to Example', handle: '@ex', locale: 'en_ZA' },
+        component: null,
+        open: true,
+      },
+      {
+        path: '/about',
+        meta: { title: 'About Example', image: { url: '/a.png', width: 1200 } },
+        component: null,
+        open: true,
+      },
     ]);
     expect(table.notes).toEqual([]);
   });
@@ -86,8 +96,8 @@ describe('static values', () => {
       ].join('\n'),
     );
     expect(table.routes).toEqual([
-      { path: '/', meta: { title: 'Home' }, component: null },
-      { path: '/users/:id', meta: null, component: null },
+      { path: '/', meta: { title: 'Home' }, component: null, open: true },
+      { path: '/users/:id', meta: null, component: null, open: true },
     ]);
     expect(table.notes).toEqual([
       '/: meta description not static, applied in the browser only',

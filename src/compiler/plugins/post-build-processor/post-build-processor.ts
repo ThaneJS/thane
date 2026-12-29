@@ -11,6 +11,7 @@ import { PLUGIN_NAME, consoleColors, isInside, logger, refuseLinks } from '../..
 import { emptyFolder, fileLinkOutOf, ownsOutDir } from '../../cli/out-dir.js';
 import type { BuildConfig } from '../../cli/types.js';
 import type { BuildContext } from '../../types.js';
+import type { HeadTag } from '../../../runtime/router-head.js';
 
 import { mirrorChanges, recursivelyCopyAssetsIntoDist, watchFileForChanges, type CopySkip } from './file-copy.js';
 import { gzipDistFiles } from './compression.js';
@@ -23,6 +24,7 @@ import { attributeValue } from '../../utils/html-attributes.js';
 import { createBuildFileReader, type BuildFileOutput } from '../../build-file/build-file.js';
 import { namedFiles } from '../../build-file/outputs.js';
 import { preloadsOf, withModulePreloads } from './module-preloads.js';
+import { listedAddress, MOST_PAGES, SITEMAP, sitemapOf } from './sitemap.js';
 import type { HotUpdate } from '../../cli/hot-updates.js';
 import { FALLBACK_PAGE, prerender, type PrerenderPage } from '../../cli/prerender/prerender.js';
 
@@ -119,6 +121,9 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
     await fs.promises.writeFile(file, content);
   };
 
+  /** The routes with parameters that the last build wrote no page for */
+  let withoutPages: string[] = [];
+
   /** Every page of the routes, with the values that the app's build file gives those with parameters */
   const pagesOf = async (html: string, values: BuildFileOutput['pages']): Promise<RoutePage[]> => {
     const { tables } = await routeTablesOf(config.entryPoints, projectRoot);
@@ -131,6 +136,7 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
       const own = patterns.length > 0 ? `The app has ${patterns.join(', ')}.` : 'The app has none.';
       throw new Error(`pages['${unknown}'] is no route with parameters. ${own}`);
     }
+    withoutPages = patterns.filter((pattern) => !values[pattern]?.length);
     return tables.flatMap((table) => routePages(html, table, values));
   };
 
@@ -204,14 +210,43 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
       if (file === 'index.html' || kept.has(file)) continue;
       await fs.promises.rm(path.join(outDir, file), { force: true });
     }
-    if (!buildContext.prerender) return;
+    if (!buildContext.prerender) return writeSitemap(pages);
 
-    const { publicInputDir, base } = config;
-    const ownFallback =
-      writtenFiles.has(FALLBACK_PAGE) || (!!publicInputDir && fs.existsSync(path.join(publicInputDir, FALLBACK_PAGE)));
-    const { written, notes } = await prerender({ distDir: outDir, base, pages: writtenPages, ownFallback });
+    const { base } = config;
+    const ownFallback = isOwnFile(FALLBACK_PAGE);
+    const { written, notes, tags } = await prerender({ distDir: outDir, base, pages: writtenPages, ownFallback });
     for (const note of notes) logger.warn(NAME, `Prerender: ${note}`);
     logger.info(NAME, `Prerendered ${written.length} of ${writtenPages.length} page(s)`);
+    await writeSitemap(pages, tags);
+  };
+
+  /** Whether the app has a file of its own for a name that the build would write: in its public folder, or its build file's */
+  const isOwnFile = (name: string): boolean =>
+    writtenFiles.has(name) || (!!config.publicInputDir && fs.existsSync(path.join(config.publicInputDir, name)));
+
+  /**
+   * Lists the pages that search engines are to find, for an app whose route table has a `siteUrl`. `tags` holds the
+   * heads as the pages have them with the app on them, null for a page that shows another one; without it, a page's
+   * head is what the route table says.
+   */
+  const writeSitemap = async (
+    pages: readonly RoutePage[],
+    tags: ReadonlyMap<string, readonly HeadTag[] | null> = new Map(),
+  ): Promise<void> => {
+    if (!pages.some((page) => page.own) || isOwnFile(SITEMAP)) return;
+    const addresses = new Set<string>();
+    for (const page of pages) {
+      const head = tags.has(page.file) ? tags.get(page.file) : page.tags;
+      const address = page.own && head && listedAddress(head, page.own);
+      if (address) addresses.add(address);
+    }
+    if (addresses.size === 0) return;
+    await writeOutput(SITEMAP, sitemapOf([...addresses]));
+    const missing = withoutPages.length > 0 ? `, and none of ${withoutPages.join(', ')}: src/build.ts gives them` : '';
+    logger.info(NAME, `Wrote ${SITEMAP} with ${addresses.size} of ${pages.length} page(s)${missing}`);
+    if (addresses.size > MOST_PAGES) {
+      logger.warn(NAME, `${SITEMAP} lists ${addresses.size} pages, and a search engine reads ${MOST_PAGES}.`);
+    }
   };
 
   /** Empties the output folder, where it is the build's own to empty */

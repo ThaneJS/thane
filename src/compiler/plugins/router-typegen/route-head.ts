@@ -35,6 +35,7 @@ import {
 import { attributesOf } from '../../utils/html-attributes.js';
 import type { BuildFileOutput } from '../../build-file/build-file.js';
 import { NO_FILE_NAME, pageAddress, type PageAddress } from '../../build-file/outputs.js';
+import { ownAddress } from '../post-build-processor/sitemap.js';
 import {
   bare,
   isFunctionCall,
@@ -77,9 +78,9 @@ export interface RouteTableHead {
    * Every route: not `notFound`, `error` and `loading`, which have no path. `meta` is null when the route
    * computes it (a function). `component` is the source file the route loads its component from,
    * `() => import('./pages/Home.js')`, and null for a component given itself, a redirect, and a loader the source
-   * does not show
+   * does not show. `open` is false for a route that not every visitor sees: it has `canEnter` or `redirectTo`
    */
-  routes: Array<{ path: string; meta: Record<string, unknown> | null; component: string | null }>;
+  routes: Array<{ path: string; meta: Record<string, unknown> | null; component: string | null; open: boolean }>;
   /** Each route's search values, from its `search` schema */
   search: SearchTypes;
   /** False for a table with routes that are not written where the build can read them: `routes` lacks those */
@@ -505,12 +506,13 @@ export const readRouteTableHeads = async (
       const route = at && (await reader.objectAt(at));
       if (!route) {
         usesHead = usesGuards = usesSearch = true;
-        if (!PATHLESS.has(routePath)) routes.push({ path: routePath, meta: null, component: null });
+        if (!PATHLESS.has(routePath)) routes.push({ path: routePath, meta: null, component: null, open: true });
         continue;
       }
       const { entries: properties, unread: unreadProperties } = await reader.entries(route);
       const isRead = unreadProperties.length === 0;
-      if (!isRead || properties.has('canEnter') || properties.has('redirectTo')) usesGuards = true;
+      const open = !properties.has('canEnter') && !properties.has('redirectTo');
+      if (!isRead || !open) usesGuards = true;
       if (!isRead) usesHead = usesSearch = true;
 
       const loader = properties.get('component') && (await reader.written(properties.get('component')!));
@@ -542,7 +544,7 @@ export const readRouteTableHeads = async (
         }
         if (!meta || unknownKeys.length > 0 || Object.keys(meta).some((key) => key !== 'title')) usesHead = true;
       }
-      if (!PATHLESS.has(routePath)) routes.push({ path: routePath, meta, component });
+      if (!PATHLESS.has(routePath)) routes.push({ path: routePath, meta, component, open });
     }
     const loading = await loadingOf(entries, complete, reader);
     tables.push({ file, site, custom, routes, search, complete, usesHead, usesGuards, usesSearch, loading, notes });
@@ -638,6 +640,8 @@ export interface RoutePage {
   address: string;
   /** The route's pattern: `/about`, `/docs/:slug` */
   pattern: string;
+  /** Its address with the site's, which a search engine finds it at: none without a `siteUrl`, or for a route not `open` */
+  own: string | undefined;
   /** From the output folder: `about/index.html` */
   file: string;
   html: string;
@@ -661,7 +665,7 @@ const escapeText = (text: string): string => text.replace(/&/g, '&amp;').replace
 export const routePages = (html: string, table: RouteTableHead, values: BuildFileOutput['pages'] = {}): RoutePage[] => {
   const custom = staticCustomFields(table.custom);
   const pages: RoutePage[] = [];
-  for (const { path: pattern, meta, component } of table.routes) {
+  for (const { path: pattern, meta, component, open } of table.routes) {
     if (!pattern.startsWith('/')) continue;
     if (pattern.split('/').some((segment) => segment === '.' || segment === '..' || NO_FILE_NAME.test(segment)))
       continue;
@@ -671,7 +675,8 @@ export const routePages = (html: string, table: RouteTableHead, values: BuildFil
     for (const { address, folder } of own) {
       const head = resolveHead(table.site as never, (meta ?? {}) as never, address, custom);
       const file = folder === '' ? 'index.html' : `${folder}/index.html`;
-      pages.push({ address, pattern, file, html: withHead(html, head), tags: head.tags, component });
+      const own = open ? ownAddress(table.site, address) : undefined;
+      pages.push({ address, pattern, own, file, html: withHead(html, head), tags: head.tags, component });
     }
   }
   return pages;

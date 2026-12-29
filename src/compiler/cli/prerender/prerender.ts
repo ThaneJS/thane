@@ -43,6 +43,8 @@ export interface PrerenderResult {
   written: string[];
   /** What the build's user should know: a page left as it was and why, a request left without an answer */
   notes: string[];
+  /** The tags of the head of each file, as written; null for a page that shows another one to who opens it */
+  tags: Map<string, readonly HeadTag[] | null>;
 }
 
 /** The page a host serves for the paths without a page of their own (a route with a parameter): the plain one */
@@ -431,14 +433,16 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
     return sheets.get(file) ?? readFileSync(file, 'utf8');
   };
   const written: string[] = [];
+  const tags: PrerenderResult['tags'] = new Map();
   const keptStylesheets = new Set<string>();
   for (const [index, page] of pages.entries()) {
     const { snapshot, notes: said } = visits[index]!;
     const path = basePath + page.route;
     notes.push(...said);
     if (!snapshot) continue;
-    const { write, note } = verdict(snapshot, path);
+    const { write, note, elsewhere } = verdict(snapshot, path);
     if (note) notes.push(note);
+    if (elsewhere) tags.set(page.file, null);
     if (!write) continue;
     // The head the page has with the app on it: a title from loaded data is not in the route table
     const head = { title: snapshot.title || undefined, tags: snapshot.tags ?? [...(page.tags ?? [])] };
@@ -451,6 +455,7 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
     for (const sheet of result.kept) keptStylesheets.add(sheet);
     await writeFile(join(distDir, page.file), result.html, 'utf8');
     written.push(page.file);
+    tags.set(page.file, head.tags);
   }
   for (const sheet of keptStylesheets) {
     notes.push(`${sheet}: too large to go into each page, so the pages wait for it before they paint`);
@@ -460,5 +465,5 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
   // root page stays as it was (a redirect from `/`): a host is told to serve it, so it is always there
   const root = plain.get('index.html');
   if (root !== undefined && !options.ownFallback) await writeFile(join(distDir, FALLBACK_PAGE), root, 'utf8');
-  return { written, notes };
+  return { written, notes, tags };
 };

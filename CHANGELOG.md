@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ```
 
   The patterns and their parameters are typed, so a route that is not there, or a value that is missing, is a type error at its line. **A build runs this file, in Bun, on the machine that builds**: it can read files, `fetch` and `await`, and nothing of it is in the app. An app without the file is built as before, and `thane check` checks the file's types and does not run it. The files are written first, so with `--prerender` a page can load its data from them. A page for no route, a value that is no name of a folder, and two writers of one file fail the build and say which. `thane dev` writes the files too, and again when `src/build.ts`, a module it imports or a file that `filesIn()` found changes.
+- **A production build writes `sitemap.xml`** for an app whose route table has a `siteUrl`: every page it wrote, those of `src/build.ts` too, under its canonical address. A page that says `noindex`, one whose `canonical` is another page's or `false`, and a route with `canEnter` or `redirectTo` are left out; with `--prerender` that is read from the page itself, so `setMeta({ robots: 'noindex' })` counts. An app with a `sitemap.xml` of its own, in `public/` or in `src/build.ts`, keeps it.
 - **THANE439**: `thane/build` in a module of the app, which runs in a browser. It built, and failed when the page was opened.
 
 ### Fixed

@@ -215,6 +215,7 @@ describe('whether a page is written with what the app showed', () => {
   test('a page the app left for another path stays', () => {
     expect(verdict(snapshot({ path: '/login', route: '/login' }), '/about')).toEqual({
       write: false,
+      elsewhere: true,
       note: '/about: left as it was, as the app went to /login when the build opened it',
     });
   });
@@ -234,10 +235,12 @@ describe('whether a page is written with what the app showed', () => {
   test('the notFound or the error page at the route’s own path stays (a guard that said no)', () => {
     expect(verdict(snapshot({ route: 'notFound' }), '/about')).toEqual({
       write: false,
+      elsewhere: true,
       note: '/about: left as it was, as the app showed its notFound page there',
     });
     expect(verdict(snapshot({ route: 'error' }), '/about')).toEqual({
       write: false,
+      elsewhere: true,
       note: '/about: left as it was, as the app showed its error page there',
     });
   });
