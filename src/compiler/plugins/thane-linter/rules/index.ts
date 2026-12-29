@@ -38,6 +38,7 @@ import { valueAsText } from './value-as-text.js';
 import { noChangeInPlace } from './no-change-in-place.js';
 import { noEndlessEffect } from './no-endless-effect.js';
 import { loadInAction } from './load-in-action.js';
+import { noBuildModuleInApp } from './no-build-module-in-app.js';
 import type { LintRule } from './lint-utils.js';
 
 /**
@@ -73,4 +74,5 @@ export const allRules: readonly LintRule[] = [
   noChangeInPlace,
   noEndlessEffect,
   loadInAction,
+  noBuildModuleInApp,
 ];

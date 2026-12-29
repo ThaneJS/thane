@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`src/build.ts`: pages for routes with parameters, and files made by code.** A build wrote a page for each route without parameters; `/docs/:slug` had none, as the build cannot know its slugs. An app now says so in `src/build.ts`, and can write a feed, a JSON file for each article or any other file there:
+
+  ```ts
+  import { defineBuild, filesIn } from 'thane/build';
+
+  const docs = filesIn('content/docs/*.md');
+
+  export default defineBuild({
+    pages: { '/docs/:slug': docs.map(({ path }) => ({ slug: path.slice('content/docs/'.length, -'.md'.length) })) },
+    files: { '/docs.json': JSON.stringify(docs) },
+  });
+  ```
+
+  The patterns and their parameters are typed, so a route that is not there, or a value that is missing, is a type error at its line. **A build runs this file, in Bun, on the machine that builds**: it can read files, `fetch` and `await`, and nothing of it is in the app. An app without the file is built as before, and `thane check` checks the file's types and does not run it. The files are written first, so with `--prerender` a page can load its data from them. A page for no route, a value that is no name of a folder, and two writers of one file fail the build and say which. `thane dev` writes the files too, and again when `src/build.ts`, a module it imports or a file that `filesIn()` found changes.
+- **THANE439**: `thane/build` in a module of the app, which runs in a browser. It built, and failed when the page was opened.
+
 ### Fixed
 
 - **A prerendered page has the title and the head tags that the page itself gives.** What `setMeta()` sets, and what a route's `meta` function returns, was right in the browser and missing in the file that `thane build --prerender` writes, so a link preview showed the title of the route table, or none. The build now reads the head from the page it has opened, as it reads the content. An app built with `--prerender` grows by about 50 bytes for it, before compression.

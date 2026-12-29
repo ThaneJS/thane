@@ -322,7 +322,7 @@ The rest of the API:
 - `mount()` returns a `MountHandle`, which `unmount(handle)` destroys. A setup gets a `ComponentContext` (`props`,
   `root`, the host element) or a `PageContext` (`route`, `root`; `LoadedPageContext` adds `data`). Types: `Component`, `Ref`, `RoutePaths`.
 
-How it behaves, which Thane's own tests cover in three browsers (test what the app adds):
+How it behaves (Thane tests this: test what the app adds):
 
 - **Loading.** An async computed runs when something first reads it. One in a module loads once and is kept for every
   page; one in a setup ends with its component, and a page's `load` runs at every visit. One that needs another waits for it:
@@ -359,7 +359,7 @@ public/        copied to the site's root: public/favicon.svg is /favicon.svg
 }
 ```
 
-- `thane dev` serves a development build on port 4200 (`--port 3000`) and updates open pages.
+- `thane dev` serves on port 4200 (`--port 3000`) and updates open pages.
 - `thane build --prod` writes `dist/`: `index.html` and scripts. `console.*` calls are
   taken out.
 - `thane serve --prod` builds that and serves it: hashed scripts as immutable, the rest as `no-cache`, an unknown path as
@@ -367,9 +367,20 @@ public/        copied to the site's root: public/favicon.svg is /favicon.svg
 - `thane --help` lists the options. `thane.config.json` takes them too: `{ "port": 3000 }`.
 
 **An app needs no server.** `dist/` is files: put it on any static host, with `index.html` as the answer for a
-path without a file. The pages load their data in the browser, from many addresses too. `thane build --prod --prerender`
-also writes what each page shows into its HTML. Write a server only for your own API, a secret key or
-a real 404:
+path without a file. The pages load their data in the browser. `thane build --prod --prerender`
+also writes what each page shows into its HTML. `src/build.ts` gives a route with parameters its pages, and writes files:
+
+```ts
+// build.ts
+import { defineBuild, filesIn } from 'thane/build';
+
+export default defineBuild({
+  pages: { '/users/:id': [{ id: 1 }, { id: 2 }] },
+  files: { '/news.json': JSON.stringify(filesIn('news/*.md')) }, // [{ path, text }]
+});
+```
+
+Write a server only for your own API, a secret key or a real 404:
 
 ```js
 // server.js, run by: bun server.js
@@ -386,18 +397,14 @@ Bun.serve({
     // Each route has its page: /users/index.html
     const page = `${pathname.replace(/\/$/, '')}/index.html`;
     for (const file of [pathname, page]) if (files.has(file)) return send(file);
-    // A page is opened, or a file is missing
     return send('/index.html', 'no-cache', request.headers.get('Accept')?.includes('text/html') ? 200 : 404);
   },
 });
 ```
 
-An address known only when the server starts: `<meta name="api" content="">` in `index.html`, which the server fills in
-(Bun's `HTMLRewriter`) and the app reads.
-
 ## `thane check`
 
-`thane check` (`bun run check`) prints type errors, and build errors with a `fix:` line saying what to write. Work is
+`thane check` (`bun run check`) prints type errors, and build errors with a `fix:` line. Work is
 done at `Check passed.` What it refuses most:
 
 - THANE006 another framework's name (`className`, `onClick`, `key`, `ref`, `:src`, `v-if`): `class`, `@click`, `{ key: 'id' }`, `${input}`, `src`, `when()`.

@@ -86,7 +86,7 @@ export const recursivelyCopyAssetsIntoDist = async (
 const DEBOUNCE_MS = 100;
 
 /** Calls `changed` with the path of what changes in `dir`, once it is still: a save is several events */
-const watchFolder = (dir: string, recursive: boolean, changed: (name: string) => void): WatchCleanup => {
+export const watchFolder = (dir: string, recursive: boolean, changed: (name: string) => void): WatchCleanup => {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const watcher = fs.watch(dir, { recursive }, (_event: string, name: string | null) => {
     if (!name) return;

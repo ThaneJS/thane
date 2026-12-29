@@ -76,6 +76,8 @@ export enum ErrorCode {
   NO_DEAD_LINK = 'THANE437',
   // The linter's, which reads the stylesheets too: a component's element by something else than its name or `:host`
   COMPONENT_SELECTOR = 'THANE438',
+  // A lint rule's: what only the app's build file may import, in a module of the app
+  NO_BUILD_MODULE_IN_APP = 'THANE439',
 }
 
 /** What `lint` in thane.config.json sets a code to: left out, or reported as a warning or an error */

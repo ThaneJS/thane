@@ -175,7 +175,7 @@ const LINT_CODES: readonly string[] = [
   ]),
 ].sort();
 
-/** The codes as a sentence reads them: `THANE400, THANE403 to THANE405, … and THANE427 to THANE438` */
+/** The codes as a sentence reads them: `THANE400, THANE403 to THANE405, … and THANE427 to THANE439` */
 const codeList = (codes: readonly string[]): string => {
   const runs: string[][] = [];
   for (const code of codes) {

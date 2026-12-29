@@ -233,6 +233,29 @@ bun run build
 `index.html`. `bun run serve` shows the same build on your machine, and `thane build --prod --prerender` also writes
 the content of each page into its file.
 
+A route with parameters (`/docs/:slug`) has as many pages as its data. Which ones the build writes, and files that code
+makes, are in `src/build.ts`:
+
+```ts
+import { defineBuild, filesIn } from 'thane/build';
+
+const docs = filesIn('content/docs/*.md').map(({ path, text }) => ({
+  slug: path.replace(/^.*\/|\.md$/g, ''),
+  text,
+}));
+
+export default defineBuild({
+  pages: { '/docs/:slug': docs.map(({ slug }) => ({ slug })) },
+  files: Object.fromEntries(docs.map((one) => [`/docs/${one.slug}.json`, JSON.stringify(one)])),
+});
+```
+
+The build runs it in Bun, on your machine: it can read files, ask a server with `fetch` and `await` the answer, and
+nothing of it goes into the app. The page loads `/docs/first-steps.json` like any other data. `thane dev` writes the
+files too, and again when `src/build.ts` or a file it read changes; the pages are written by `--prod`. `thane check`
+checks its types and does not run it. For Bun's own functions, install `@types/bun` and put
+`/// <reference types="bun" />` on its first line.
+
 → [Building](https://thanejs.dev/docs/guide/building) ·
 [Deploy to a static host](https://thanejs.dev/docs/recipes/deploy-to-a-static-host) ·
 [Prerendering](https://thanejs.dev/docs/guide/prerendering)

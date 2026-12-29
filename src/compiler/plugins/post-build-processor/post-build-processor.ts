@@ -18,8 +18,10 @@ import { DevServer } from './dev-server.js';
 import { printSizes } from './console-reporting.js';
 import { renameSelectorsInHtml } from '../minification/selector-minifier.js';
 import { minifyHTML } from '../minification/template-minifier.js';
-import { routePages, routeTablesOf } from '../router-typegen/route-head.js';
+import { routePages, routeTablesOf, type RoutePage } from '../router-typegen/route-head.js';
 import { attributeValue } from '../../utils/html-attributes.js';
+import { createBuildFileReader, type BuildFileOutput } from '../../build-file/build-file.js';
+import { namedFiles } from '../../build-file/outputs.js';
 import { preloadsOf, withModulePreloads } from './module-preloads.js';
 import type { HotUpdate } from '../../cli/hot-updates.js';
 import { FALLBACK_PAGE, prerender, type PrerenderPage } from '../../cli/prerender/prerender.js';
@@ -62,8 +64,20 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
   let entryOutputs: string[] = [];
   /** Whether the last build wrote an output file of this name */
   const isBuilt = (name: string): boolean => Object.keys(builtOutputs).some((output) => path.basename(output) === name);
-  /** The pages the last build wrote: one for each static route, or the one page of an app without routes */
+  /** The pages the last build wrote: those of the routes, or the one page of an app without routes */
   let writtenPages: PrerenderPage[] = [];
+  /** The files the last build wrote for the app's build file, from the output folder */
+  let writtenFiles: ReadonlyMap<string, string | Uint8Array> = new Map();
+  /** What the build file said when they were written */
+  let writtenFor: BuildFileOutput | null = null;
+
+  /** The app's `src/build.ts`. In an app that is served, a change to what it was made from writes the pages again */
+  const buildFile = createBuildFileReader({
+    entryPoints: config.entryPoints,
+    projectRoot,
+    outDir,
+    onChange: serve ? () => rewritePages('The build file runs again') : undefined,
+  });
 
   /**
    * The output index.html: relay script (dev server), entry scripts, selector renames, minified in prod. The
@@ -96,52 +110,105 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
   const withPreloads = (page: string, component: string | null): string =>
     withModulePreloads(page, preloadsOf(builtOutputs, entryOutputs, component).map(addressOf));
 
+  /** Writes a file of the output that has a folder of its own, and none outside the output folder */
+  const writeOutput = async (name: string, content: string | Uint8Array): Promise<void> => {
+    const file = path.join(outDir, name);
+    if (!isInside(outDir, file)) throw new Error(`${name} is outside the output folder.`);
+    refuseLinks(outDir, file);
+    await fs.promises.mkdir(path.dirname(path.resolve(file)), { recursive: true });
+    await fs.promises.writeFile(file, content);
+  };
+
+  /** Every page of the routes, with the values that the app's build file gives those with parameters */
+  const pagesOf = async (html: string, values: BuildFileOutput['pages']): Promise<RoutePage[]> => {
+    const { tables } = await routeTablesOf(config.entryPoints, projectRoot);
+    for (const { file, notes } of tables) {
+      for (const note of notes) logger.verbose(`[route-head] ${path.basename(file)}: ${note}`);
+    }
+    const patterns = tables.flatMap(({ routes }) => routes.map((route) => route.path)).filter((p) => p.includes(':'));
+    const unknown = Object.keys(values).find((pattern) => !patterns.includes(pattern));
+    if (unknown !== undefined) {
+      const own = patterns.length > 0 ? `The app has ${patterns.join(', ')}.` : 'The app has none.';
+      throw new Error(`pages['${unknown}'] is no route with parameters. ${own}`);
+    }
+    return tables.flatMap((table) => routePages(html, table, values));
+  };
+
+  /** The pages of the routes, and what the app's build file adds: pages for its values, and its files */
+  const plannedOutput = async (
+    html: string,
+  ): Promise<{ own: BuildFileOutput | null; pages: RoutePage[]; files: typeof writtenFiles }> => {
+    const own = await buildFile.read();
+    if (!own) return { own, pages: isProd ? await pagesOf(html, {}) : [], files: new Map() };
+    try {
+      // Read in a development build too, which writes no page: what is wrong is said at once
+      const pages = await pagesOf(isProd ? html : '', own.pages);
+      if (own === writtenFor) return { own, pages: isProd ? pages : [], files: writtenFiles };
+      const taken: [string, string][] = [
+        ...Object.keys(builtOutputs).map((output): [string, string] => [path.basename(output), 'a script of the app']),
+        ...pages.map(({ file, address }): [string, string] => [file, `the page ${address}`]),
+      ];
+      if (!pages.some(({ file }) => file === 'index.html')) taken.push(['index.html', 'the page of the app']);
+      const { publicInputDir, assetsInputDir, assetsOutputDir } = config;
+      const files = namedFiles(own.files, taken, outDir, [
+        [publicInputDir, outDir],
+        [assetsInputDir, assetsOutputDir],
+      ]);
+      return { own, pages: isProd ? pages : [], files };
+    } catch (error) {
+      throw new Error(`${own.name}: ${(error as Error).message}`);
+    }
+  };
+
   /**
    * Write the output's pages. A production build writes every static route's own page beside the root index.html
-   * (`about/index.html`), with the route's head in it, for crawlers and link-preview bots that do not
-   * run JavaScript; the root index.html gets the head of `/`. Each page of a production build names its
-   * scripts (withPreloads): the root index.html those of `/`, as it is that route's page, and the entry's alone
-   * in an app without one. With `--prerender` each is then written again with the content the app shows on it.
+   * (`about/index.html`), and those of the routes with parameters that the app's build file has values for, with the
+   * route's head in it, for crawlers and link-preview bots that do not run JavaScript; the root index.html gets the
+   * head of `/`. Each page of a production build names its scripts (withPreloads): the root index.html those of `/`, as
+   * it is that route's page, and the entry's alone in an app without one. The files of the build file come first: with
+   * `--prerender` each page is then written again with the content the app shows on it, which it may load from them.
    */
   const writePages = async (): Promise<void> => {
     const html = await renderIndexHtml();
     let root = isProd ? withPreloads(html, null) : html;
-    const routes: PrerenderPage[] = [];
-    if (isProd) {
-      const { tables } = await routeTablesOf(config.entryPoints, projectRoot);
-      let written = 0;
-      for (const table of tables) {
-        for (const note of table.notes) logger.verbose(`[route-head] ${path.basename(table.file)}: ${note}`);
-        for (const page of routePages(html, table)) {
-          const pageHtml = withPreloads(page.html, page.component);
-          routes.push({ route: '/' + page.file.replace(/\/?index\.html$/, ''), file: page.file, tags: page.tags });
-          if (page.file === 'index.html') {
-            root = pageHtml;
-            continue;
-          }
-          const file = path.join(outDir, page.file);
-          // routePages leaves out a route whose name is no folder's: nothing is written outside the output folder
-          if (!isInside(outDir, file)) continue;
-          refuseLinks(outDir, file);
-          await fs.promises.mkdir(path.dirname(path.resolve(file)), { recursive: true });
-          await fs.promises.writeFile(file, pageHtml, 'utf8');
-          written++;
-        }
+    const { own, pages, files } = await plannedOutput(html);
+
+    // Once for what the build file says: a rebuild that it has no part in leaves them
+    if (files !== writtenFiles) {
+      for (const [name, content] of files) await writeOutput(name, content);
+      for (const name of writtenFiles.keys()) {
+        if (!files.has(name)) await fs.promises.rm(path.join(outDir, name), { force: true });
       }
-      if (written > 0) logger.info(NAME, `Wrote the head of ${written} static route(s) into their own index.html`);
+      if (files.size > 0) logger.info(NAME, `Wrote ${files.size} file(s) of the build file`);
+      writtenFiles = files;
+      writtenFor = own;
     }
+
+    const routes: PrerenderPage[] = [];
+    for (const { file, address, pattern, html: page, tags, component } of pages) {
+      const pageHtml = withPreloads(page, component);
+      const route = address === pattern ? '/' + file.replace(/\/?index\.html$/, '') : address;
+      routes.push({ route, file, tags });
+      if (file === 'index.html') root = pageHtml;
+      else await writeOutput(file, pageHtml);
+    }
+    const ownPages = routes.filter(({ file }) => file !== 'index.html').length;
+    if (ownPages > 0)
+      logger.info(NAME, `Wrote ${ownPages} route page(s), each with its head, as an index.html of its own`);
     await fs.promises.writeFile(config.outputHTMLFilePath, root, 'utf8');
     const before = writtenPages;
     writtenPages = routes.length > 0 ? routes : [{ route: '/', file: 'index.html' }];
+    const kept = new Set(writtenPages.map(({ file }) => file));
     // The page of a route that is gone
     for (const { file } of before) {
-      if (file === 'index.html' || writtenPages.some((page) => page.file === file)) continue;
+      if (file === 'index.html' || kept.has(file)) continue;
       await fs.promises.rm(path.join(outDir, file), { force: true });
     }
     if (!buildContext.prerender) return;
 
     const { publicInputDir, base } = config;
-    const ownFallback = !!publicInputDir && fs.existsSync(path.join(publicInputDir, FALLBACK_PAGE));
+    const ownFallback =
+      writtenFiles.has(FALLBACK_PAGE) || (!!publicInputDir && fs.existsSync(path.join(publicInputDir, FALLBACK_PAGE)));
     const { written, notes } = await prerender({ distDir: outDir, base, pages: writtenPages, ownFallback });
     for (const note of notes) logger.warn(NAME, `Prerender: ${note}`);
     logger.info(NAME, `Prerendered ${written.length} of ${writtenPages.length} page(s)`);
@@ -197,6 +264,27 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
     }
   };
 
+  /** Writes the pages of the last build again, one time after the other, and has the open ones follow */
+  let rewriting: Promise<void> = Promise.resolve();
+  let disposed = false;
+  const rewritePages = (why: string): void => {
+    rewriting = rewriting.then(async () => {
+      // Without a build that succeeded there is no page to write: the next one that does writes them
+      if (Object.keys(builtOutputs).length === 0) return;
+      console.info(consoleColors.blue, `${why}, reloading...`);
+      try {
+        await writePages();
+        // The server was stopped meanwhile, and stays so
+        if (disposed) return;
+        // The first build may have failed on what is right now
+        if (devServer.isStarted) devServer.reloadPages();
+        else devServer.start();
+      } catch (error) {
+        logger.error(NAME, (error as Error).message);
+      }
+    });
+  };
+
   /** Starts the server with the first build; the pages that are open on it follow each later one */
   const serveBuild = async (): Promise<void> => {
     if (!devServer.isStarted) devServer.start();
@@ -249,23 +337,18 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
 
         const { inputHTMLFilePath } = config;
         if (serve && !watched.has(inputHTMLFilePath)) {
-          const changed = async (): Promise<void> => {
-            console.info(consoleColors.blue, 'index.html changed, reloading...');
-            await writePages();
-            devServer.reloadPages();
-          };
           watched.set(
             inputHTMLFilePath,
-            watchFileForChanges(inputHTMLFilePath, () => {
-              changed().catch((error: Error) => logger.error(NAME, error.message));
-            }),
+            watchFileForChanges(inputHTMLFilePath, () => rewritePages('index.html changed')),
           );
         }
       });
 
       build.onDispose(() => {
+        disposed = true;
         for (const end of watched.values()) end();
         watched.clear();
+        buildFile.dispose();
         devServer.stop();
       });
     },

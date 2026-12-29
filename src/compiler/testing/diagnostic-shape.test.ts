@@ -126,6 +126,10 @@ const LINT: readonly Fixture[] = [
       'export const App = thane.defineComponent(() => ({ template: h`<p></p>` }));',
   ],
   [
+    ErrorCode.NO_BUILD_MODULE_IN_APP,
+    "import { filesIn } from 'thane/build';\nexport const files = filesIn('content/*.md');",
+  ],
+  [
     ErrorCode.NO_UNCALLED_SIGNAL,
     component(`\${when(open, html\`<p @click=\${open}>\${open}</p>\`)}<ul>\${repeat(items, ${ROW})}</ul>`),
   ],

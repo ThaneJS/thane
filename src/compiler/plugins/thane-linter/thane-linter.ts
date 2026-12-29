@@ -11,6 +11,7 @@ import type { Plugin } from '../../bundler.js';
 import { FN, sourceCache, logger, mentions, PLUGIN_NAME, extendsComponentQuick } from '../../utils/index.js';
 import { ErrorCode, hasErrors, toBuildMessage, withConfiguredSeverity, type LintSeverities } from '../../errors.js';
 import { allRules } from './rules/index.js';
+import { BUILD_MODULE } from './rules/no-build-module-in-app.js';
 import { componentNames, componentSelectors } from './component-selectors.js';
 import type { BuildContext, ComponentDefinition, Diagnostic } from '../../types.js';
 import { UNTYPED, type CalleeKinds } from '../../utils/callee-kinds.js';
@@ -73,6 +74,7 @@ const FILES: Readonly<Record<string, Holds>> = {
   THANE423: waits,
   THANE414: anything,
   THANE434: anything,
+  THANE439: (source) => mentions(source, BUILD_MODULE),
 };
 
 /**

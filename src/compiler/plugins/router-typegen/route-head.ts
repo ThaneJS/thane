@@ -33,6 +33,8 @@ import {
   type HeadTag,
 } from '../../../runtime/router-head.js';
 import { attributesOf } from '../../utils/html-attributes.js';
+import type { BuildFileOutput } from '../../build-file/build-file.js';
+import { NO_FILE_NAME, pageAddress, type PageAddress } from '../../build-file/outputs.js';
 import {
   bare,
   isFunctionCall,
@@ -632,6 +634,10 @@ export const withHead = (html: string, head: Head, before: readonly HeadTag[] = 
 
 /** One page that a production build writes for a route */
 export interface RoutePage {
+  /** The address it is opened at: `/about`, `/docs/first%20steps` */
+  address: string;
+  /** The route's pattern: `/about`, `/docs/:slug` */
+  pattern: string;
   /** From the output folder: `about/index.html` */
   file: string;
   html: string;
@@ -641,28 +647,32 @@ export interface RoutePage {
   component: string | null;
 }
 
-/** What a file name cannot hold on every system a build runs on */
-const NO_FILE_NAME = /[\\*?"<>|\x00-\x1f]/;
-
 const escapeText = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * The pages a production build writes for a route table: every route without parameters, with its
- * static head. `/` is the root `index.html`; `/about` is `about/index.html`. Each has the file its route's
- * component is loaded from (see RouteTableHead). A route that no folder can be named after gets no page: one
- * with a segment `.` or `..`, which no address reaches and which would be written outside the output folder,
- * or with a character a file name cannot hold.
+ * The pages a production build writes for a route table: every route without parameters, and one with parameters
+ * for each of the `values` that the app's build file gives its pattern, with the route's static head. `/` is the root
+ * `index.html`; `/about` is `about/index.html`. Each has the file its route's component is loaded from (see
+ * RouteTableHead). A route that no folder can be named after gets no page: one with a segment `.` or `..`, which no
+ * address reaches and which would be written outside the output folder, or with a character a file name cannot hold.
+ *
+ * @throws when a value cannot be a page's (see pageAddress)
  */
-export const routePages = (html: string, table: RouteTableHead): RoutePage[] => {
+export const routePages = (html: string, table: RouteTableHead, values: BuildFileOutput['pages'] = {}): RoutePage[] => {
   const custom = staticCustomFields(table.custom);
   const pages: RoutePage[] = [];
-  for (const route of table.routes) {
-    if (route.path.includes(':') || !route.path.startsWith('/')) continue;
-    if (route.path.split('/').some((segment) => segment === '.' || segment === '..' || NO_FILE_NAME.test(segment)))
+  for (const { path: pattern, meta, component } of table.routes) {
+    if (!pattern.startsWith('/')) continue;
+    if (pattern.split('/').some((segment) => segment === '.' || segment === '..' || NO_FILE_NAME.test(segment)))
       continue;
-    const head = resolveHead(table.site as never, (route.meta ?? {}) as never, route.path, custom);
-    const file = route.path === '/' ? 'index.html' : `${route.path.replace(/^\/+|\/+$/g, '')}/index.html`;
-    pages.push({ file, html: withHead(html, head), tags: head.tags, component: route.component });
+    const own: PageAddress[] = pattern.includes(':')
+      ? (Object.hasOwn(values, pattern) ? values[pattern]! : []).map((params) => pageAddress(pattern, params))
+      : [{ address: pattern, folder: pattern.replace(/^\/+|\/+$/g, '') }];
+    for (const { address, folder } of own) {
+      const head = resolveHead(table.site as never, (meta ?? {}) as never, address, custom);
+      const file = folder === '' ? 'index.html' : `${folder}/index.html`;
+      pages.push({ address, pattern, file, html: withHead(html, head), tags: head.tags, component });
+    }
   }
   return pages;
 };

@@ -43,6 +43,7 @@ const FORM: readonly ErrorCode[] = [
   ErrorCode.FILE_NOT_FOUND,
   ErrorCode.PLUGIN_ERROR,
   ErrorCode.UNCHECKED_SOURCE,
+  ErrorCode.NO_BUILD_MODULE_IN_APP,
   // What a link and a stylesheet name
   ErrorCode.NO_DEAD_LINK,
   ErrorCode.COMPONENT_SELECTOR,

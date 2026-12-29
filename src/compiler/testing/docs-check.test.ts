@@ -35,6 +35,7 @@ import { optimisticEdits } from '../plugins/async-computed/optimistic.js';
 import { transformDefineComponentSource } from '../plugins/reactive-binding-compiler/index.js';
 import type { TemplateNames } from '../plugins/reactive-binding-compiler/types.js';
 import { allRules } from '../plugins/thane-linter/rules/index.js';
+import { noBuildModuleInApp } from '../plugins/thane-linter/rules/no-build-module-in-app.js';
 import { findComponentDeclarations, isHtmlTemplate, pascalToKebab } from '../utils/ast-utils.js';
 import { ENTRIES, exportsOf } from './package-entries.js';
 
@@ -184,6 +185,8 @@ const checksOf = (block: string): Found[] => {
     if (!found.some((f) => f.code === code && f.message === message)) found.push({ code, message });
   };
   for (const rule of allRules) {
+    // A block that is an app's build file is no module of the app
+    if (rule === noBuildModuleInApp && /^export default defineBuild\(/m.test(source)) continue;
     for (const diagnostic of rule.check(file, 'doc.ts')) {
       add(diagnostic.code ?? rule.code, diagnostic.message.split('\n')[0]!);
     }

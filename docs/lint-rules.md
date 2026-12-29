@@ -1,6 +1,6 @@
 # Lint Rules
 
-Thane includes 28 compile-time lint rules (THANE400–THANE418, THANE420–THANE424 and THANE427–THANE436; THANE401, THANE402, THANE406, THANE407, THANE410 and THANE416 are retired, and not used again) that catch patterns the compiler cannot process correctly, and ones that leave a page wrong when a request is slow or fails. These rules run during `thane dev` and `thane build` — errors prevent the build from completing, warnings are displayed but don't block. Three more codes are set and reported like theirs: THANE419 and THANE437 come from the build's type check, and THANE438 from a check that also reads the project's components and stylesheets.
+Thane includes 29 compile-time lint rules (THANE400–THANE418, THANE420–THANE424, THANE427–THANE436 and THANE439; THANE401, THANE402, THANE406, THANE407, THANE410 and THANE416 are retired, and not used again) that catch patterns the compiler cannot process correctly, and ones that leave a page wrong when a request is slow or fails. These rules run during `thane dev` and `thane build` — errors prevent the build from completing, warnings are displayed but don't block. Three more codes are set and reported like theirs: THANE419 and THANE437 come from the build's type check, and THANE438 from a check that also reads the project's components and stylesheets.
 
 The compiler reports a few more problems itself, while it compiles a template
 ([Template Errors](#template-errors)), or an async computed or an action
@@ -24,7 +24,7 @@ every file, as a file may read a store's signal and import nothing from `thane`.
 `effect()`, an `onMount`, an `action()`, a `mount()` or a promise run on every file that has one, a store module
 included. The rules about a template (THANE403, 404, 405, 433) run on every file that holds one, so a module of
 fragments, or of functions that return a template, is read as a component's file is; THANE413 runs on every file that
-imports `thane` or `thane/router`. The other rules (THANE400, 408, 409, 412, 415, 417) are about components, and run on the files that define
+imports `thane` or `thane/router`, and THANE439 on every one that imports `thane/build`. The other rules (THANE400, 408, 409, 412, 415, 417) are about components, and run on the files that define
 one with `defineComponent()` or `definePage()`. The compiler and the type check read every file.
 
 ## How a Diagnostic Reads
@@ -83,6 +83,7 @@ everything a build would without building. `thane check --json` gives each as on
 | THANE436 | [load-in-action](#thane436)                  | Error    |
 | THANE437 | [no-dead-link](#thane437)                    | Error    |
 | THANE438 | [component-selector](#thane438)              | Error, Warning |
+| THANE439 | [no-build-module-in-app](#thane439)          | Error    |
 
 ---
 
@@ -2027,6 +2028,57 @@ The second pair is reported only where neither the parent's file nor the compone
 of that name, and no text in either is that word. The last one is not reported where the component places itself, as a
 tree does. The check reads the `css` of the app's files and the `.css` files they import, not a stylesheet that
 `index.html` links.
+
+---
+
+<a id="thane439"></a>
+
+## THANE439 — no-build-module-in-app
+
+**Severity:** Error
+
+`thane/build` is what the app's build file, `src/build.ts`, imports. It runs on the machine that builds: `filesIn()` reads
+files of the project. A module of the app runs in a visitor's browser, where there are none, and the page would fail when
+it is opened.
+
+<!-- fails: THANE439 -->
+```typescript
+// ❌ BAD — src/pages/News.ts: a page of the app
+import { filesIn } from 'thane/build';
+
+const news = filesIn('content/news/*.md');
+```
+
+```typescript
+// ✅ GOOD — src/build.ts: the build reads the files, and writes what the page needs
+import { defineBuild, filesIn } from 'thane/build';
+
+const news = filesIn('content/news/*.md').map(({ path, text }) => ({ path, text }));
+
+export default defineBuild({ files: { '/news.json': JSON.stringify(news) } });
+```
+
+```typescript
+// ✅ GOOD — src/pages/News.ts: the page asks for it, like for any other data
+export const NewsPage = definePage(
+  '/news',
+  async (_route, signal) => (await (await fetch('/news.json', { signal })).json()) as { path: string; text: string }[],
+  ({ data }) => html`
+    <ul>
+      ${repeat(data, (one) => html`<li>${one.text}</li>`, { key: 'path' })}
+    </ul>
+  `,
+);
+```
+
+```text
+src/pages/News.ts:1:1 - error THANE439: This module is part of the app, which runs in a browser, and `thane/build` works on the machine that builds.
+  fix: Import it in `src/build.ts` only, which writes what a page needs into its `files`, and `fetch()` that file in the page.
+  docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane439
+```
+
+A module that both use, the build file and a page, is part of the app too: keep what reads files in one that only the
+build file imports. An import of types alone (`import type { TextFile }`) is fine.
 
 ---
 

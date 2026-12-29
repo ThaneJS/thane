@@ -83,6 +83,15 @@ test.describe('what a prerendered page holds', () => {
     }
   });
 
+  test('a route with parameters has the pages that build.ts gives it, and its files are there', async ({ request }) => {
+    const user = await (await request.get('/users/1')).text();
+    expect(user).toMatch(/class="pr-user">User (?:<!---->)?1</);
+    expect(user).toContain('<nav class="pr-nav">');
+    const other = await (await request.get('/users/2')).text();
+    expect(other).not.toContain('pr-user');
+    expect(await (await request.get('/users.txt')).text()).toBe('1\n');
+  });
+
   test('200.html is the page without content, for the paths that have none', async ({ request }) => {
     const plain = await (await request.get('/200.html')).text();
     expect(plain).not.toContain('pr-nav');
