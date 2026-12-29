@@ -235,8 +235,8 @@ describe('one rule for bare value flags, with or without a config file', () => {
 
     test(`${label}: init and generate keep their words`, () => {
       expect(resolveWith(files, ['init', 'my-app']).result.positionals).toEqual(['my-app']);
-      const words = resolveWith(files, ['generate', 'component', 'ui/card']).result.positionals;
-      expect(words).toEqual(['component', 'ui/card']);
+      const words = resolveWith(files, ['generate', 'component', 'app/Card']).result.positionals;
+      expect(words).toEqual(['component', 'app/Card']);
     });
 
     test(`${label}: a config file that is not there stops the command`, () => {

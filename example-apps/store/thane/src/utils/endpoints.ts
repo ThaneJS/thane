@@ -1,4 +1,4 @@
-import type { ProductListApiResponse } from '../models/endpoint.models.js';
+import type { ProductListApiResponse } from '../models/Endpoint.js';
 import { GET } from './http.js';
 
 export const getAllProducts = (signal?: AbortSignal) => {

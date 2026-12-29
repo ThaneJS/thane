@@ -1,6 +1,6 @@
 import styles from './ProductGrid.module.css';
 import ProductCard from '../ProductCard/ProductCard';
-import { AppStateProduct } from '../../models/app-state.models';
+import { AppStateProduct } from '../../models/AppState';
 
 interface ProductGridProps {
   products: AppStateProduct[];

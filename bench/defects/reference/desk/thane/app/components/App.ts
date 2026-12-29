@@ -1,10 +1,10 @@
 // The reference support desk in Thane: a header that is always shown, and under it one view at a time. The state
-// is a store (desk.store.ts) that every view reads, so a star or a read mark shows at once everywhere, and what a
+// is a store (stores/Desk.ts) that every view reads, so a star or a read mark shows at once everywhere, and what a
 // view shows does not go with the view.
 import { defineComponent, html, when } from 'thane';
-import { filter, matching, notice, openId, refresh, starredTickets, unreadCount, view } from './desk.store.js';
-import { TicketRows } from './ticket-rows.component.js';
-import { TicketView } from './ticket-view.component.js';
+import { filter, matching, notice, openId, refresh, starredTickets, unreadCount, view } from '../stores/Desk.js';
+import { TicketRows } from './TicketRows.js';
+import { TicketView } from './TicketView.js';
 
 export const App = defineComponent(
   () => html`

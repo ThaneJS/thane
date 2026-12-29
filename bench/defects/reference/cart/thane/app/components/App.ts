@@ -4,7 +4,7 @@
 // The page is a condition on the cart's value, which stays through a refresh that fails: the lines stay, and the
 // status says that the refresh failed. A first load that fails has no value, and shows the failure in its place.
 import { action, computed, defineComponent, html, repeat, when } from 'thane';
-import { fetchCart, setQuantity } from '../api.js';
+import { fetchCart, setQuantity } from '../../api.js';
 
 const price = (amount: number): string => `R${amount.toFixed(2)}`;
 export const App = defineComponent(() => {

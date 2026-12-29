@@ -4,7 +4,7 @@
 // key of its own: a star and a read mark of one ticket are two choices, and of two stars of one ticket the later
 // shows, whichever save ends first.
 import { action, computed, effect, signal, untrack } from 'thane';
-import { type Ticket, fetchTickets, markRead, setStarred } from '../api.js';
+import { type Ticket, fetchTickets, markRead, setStarred } from '../../api.js';
 
 export const tickets = computed(async () => fetchTickets());
 export const view = signal<'inbox' | 'starred' | 'ticket'>('inbox');

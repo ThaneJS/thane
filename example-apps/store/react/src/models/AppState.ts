@@ -1,4 +1,4 @@
-import { Product, ProductID } from './product.models';
+import { Product, ProductID } from './Product';
 
 const ACTIONS_ARRAY = ['SET_PRODUCTS', 'ADD_TO_CART', 'REMOVE_FROM_CART'] as const;
 

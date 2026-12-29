@@ -4,7 +4,7 @@
 // reads it again (`loading()`) or after its read failed (`error()`). The archives in the air or accepted are a signal
 // the action writes, and are left out of every answer.
 import { action, batch, computed, defineComponent, effect, html, repeat, signal, untrack, when } from 'thane';
-import { type OrderPage, archiveOrder, fetchOrders } from '../api.js';
+import { type OrderPage, archiveOrder, fetchOrders } from '../../api.js';
 
 const PER_PAGE = 5;
 const amount = (value: number): string => `R${value.toFixed(2)}`;

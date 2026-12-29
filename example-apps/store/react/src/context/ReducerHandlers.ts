@@ -1,4 +1,4 @@
-import { AddToCartAction, AppState, RemoveFromCartAction, SetProductsAction } from '../models/app-state.models';
+import { AddToCartAction, AppState, RemoveFromCartAction, SetProductsAction } from '../models/AppState';
 
 export const setProductsHandler = (state: AppState, action: SetProductsAction) => {
   return { ...state, products: action.payload.map((product) => ({ ...product, cartCount: 0 })) };

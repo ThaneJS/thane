@@ -23,18 +23,18 @@ const fresh = (): string => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('thane generate component', () => {
-  test('a component in a folder of its name: name.component.ts and .css, exported in PascalCase', () => {
+  test('a component by its name in a components folder: Name.ts and Name.css', () => {
     const dir = fresh();
-    const written = generateComponent('ui/user-card', dir);
+    const written = generateComponent('src/app/UserCard', dir);
     // With `/` on every system, as the command prints them
-    expect(written).toEqual(['ui/user-card/user-card.component.ts', 'ui/user-card/user-card.component.css']);
-    expect(readFileSync(join(dir, 'ui/user-card/user-card.component.ts'), 'utf8')).toBe(
+    expect(written).toEqual(['src/app/components/UserCard.ts', 'src/app/components/UserCard.css']);
+    expect(readFileSync(join(dir, 'src/app/components/UserCard.ts'), 'utf8')).toBe(
       [
         "import { defineComponent, html } from 'thane';",
-        "import styles from './user-card.component.css';",
+        "import styles from './UserCard.css';",
         '',
         'export const UserCard = defineComponent(() => ({',
-        '  template: html`<p>user-card works</p>`,',
+        '  template: html`<p>UserCard works</p>`,',
         '  styles,',
         '}));',
         '',
@@ -42,22 +42,31 @@ describe('thane generate component', () => {
     );
   });
 
-  test('a name that is not lowercase words joined by hyphens is refused', () => {
-    expect(() => componentFiles('x', 'UserCard')).toThrow(
-      "[thane] A component's name is lowercase words joined by hyphens, like user-card: 'UserCard'",
-    );
-    expect(() => componentFiles('x', 'user_card')).toThrow('lowercase words joined by hyphens');
+  test('a folder of components is named, or is the one the command runs in: no second one is made in it', () => {
+    const dir = fresh();
+    expect(generateComponent('Button', dir)).toEqual(['components/Button.ts', 'components/Button.css']);
+    expect(generateComponent('components/Field', dir)).toEqual(['components/Field.ts', 'components/Field.css']);
+    expect(generateComponent('Menu', join(dir, 'components'))).toEqual(['Menu.ts', 'Menu.css']);
+    expect(existsSync(join(dir, 'components/Menu.ts'))).toBe(true);
+  });
+
+  test('a name that is not written as its export is refused, and the message has the name', () => {
+    const refused = (name: string) => expect(() => componentFiles('components', name));
+    refused('user-card').toThrow("[thane] A component's name is written as its export is, UserCard: 'user-card'");
+    refused('userCard').toThrow("UserCard: 'userCard'");
+    refused('UserCard.ts').toThrow("UserCardTs: 'UserCard.ts'");
+    refused('3d').toThrow("UserCard: '3d'");
   });
 
   test('nothing is written over a file that exists, and nothing is written at all then', () => {
     const dir = fresh();
-    mkdirSync(join(dir, 'card'));
-    writeFileSync(join(dir, 'card/card.component.css'), 'mine');
-    expect(() => generateComponent('card', dir)).toThrow(
-      '[thane] These files exist already, and are left as they are: card/card.component.css',
+    mkdirSync(join(dir, 'components'));
+    writeFileSync(join(dir, 'components/Card.css'), 'mine');
+    expect(() => generateComponent('Card', dir)).toThrow(
+      '[thane] These files exist already, and are left as they are: components/Card.css',
     );
-    expect(readFileSync(join(dir, 'card/card.component.css'), 'utf8')).toBe('mine');
-    expect(existsSync(join(dir, 'card/card.component.ts'))).toBe(false);
+    expect(readFileSync(join(dir, 'components/Card.css'), 'utf8')).toBe('mine');
+    expect(existsSync(join(dir, 'components/Card.ts'))).toBe(false);
   });
 });
 
@@ -71,9 +80,9 @@ describe('thane init', () => {
       '.gitignore',
       'index.html',
       'src/main.ts',
-      'src/app/app.component.ts',
-      'src/app/app.component.css',
-      'src/app/app.store.ts',
+      'src/app/components/App.ts',
+      'src/app/components/App.css',
+      'src/app/stores/Counter.ts',
       'AGENTS.md',
     ]);
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
@@ -91,7 +100,7 @@ describe('thane init', () => {
   test('one store holds the state, and the app component shows and changes it', () => {
     const dir = join(fresh(), 'app');
     initProject(dir);
-    expect(readFileSync(join(dir, 'src/app/app.store.ts'), 'utf8')).toBe(
+    expect(readFileSync(join(dir, 'src/app/stores/Counter.ts'), 'utf8')).toBe(
       [
         "import { computed, signal } from 'thane';",
         '',
@@ -103,11 +112,11 @@ describe('thane init', () => {
         '',
       ].join('\n'),
     );
-    expect(readFileSync(join(dir, 'src/app/app.component.ts'), 'utf8')).toBe(
+    expect(readFileSync(join(dir, 'src/app/components/App.ts'), 'utf8')).toBe(
       [
         "import { defineComponent, html } from 'thane';",
-        "import { count, doubled, increment } from './app.store.js';",
-        "import styles from './app.component.css';",
+        "import { count, doubled, increment } from '../stores/Counter.js';",
+        "import styles from './App.css';",
         '',
         'export const App = defineComponent(() => ({',
         '  template: html`<main>',
@@ -183,7 +192,7 @@ describe('thane init', () => {
 describe('the CLI reads the words after init and generate', () => {
   test('init takes a folder; generate takes what and where', () => {
     expect(resolveCLIOptions(['init', 'my-app']).positionals).toEqual(['my-app']);
-    expect(resolveCLIOptions(['generate', 'component', 'ui/card']).positionals).toEqual(['component', 'ui/card']);
+    expect(resolveCLIOptions(['generate', 'component', 'app/Card']).positionals).toEqual(['component', 'app/Card']);
     expect(resolveCLIOptions(['init']).positionals).toBeUndefined();
   });
 });

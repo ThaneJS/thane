@@ -1,6 +1,6 @@
 import { defineComponent, html, repeat } from 'thane';
 import type { Signal } from 'thane';
-import type { AppStateProduct } from '../../models/app-state.models.js';
+import type { AppStateProduct } from '../../models/AppState.js';
 import { ProductCard } from '../ProductCard/ProductCard.js';
 import styles from './ProductGrid.module.css';
 

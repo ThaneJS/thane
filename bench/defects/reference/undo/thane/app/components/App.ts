@@ -4,7 +4,7 @@
 // answer, is the framework's: a key's latest value shows, a value is taken away when its save is declined, and it
 // stays until the list read after its save is in. The app keeps the undo history and the message.
 import { action, computed, defineComponent, html, repeat, signal, when } from 'thane';
-import { type Task, deleteTask, fetchTasks, renameTask, restoreTask, setDone } from '../api.js';
+import { type Task, deleteTask, fetchTasks, renameTask, restoreTask, setDone } from '../../api.js';
 
 type Kind = 'rename' | 'toggle' | 'delete';
 

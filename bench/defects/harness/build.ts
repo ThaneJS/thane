@@ -5,7 +5,7 @@
  *   solid  `src/App.tsx` (default export) mounted with `render` from @solidjs/web, built by Vite with Solid's plugin
  *   rx     `src/main.rx` mounted with createApp from @reactivescript/runtime, built by Vite with Solid's plugin,
  *          which loads ReactiveScript's compiler for `.rx` on its own
- *   thane  `src/main.ts` (given) mounts `App` of `src/app/app.component.ts`, built by `thane build`
+ *   thane  `src/main.ts` (given) mounts `App` of `src/app/components/App.ts`, built by `thane build`
  *   angular  `src/main.ts` (given) bootstraps `App` of `src/app/app.ts`, built by the Angular CLI's `ng build`
  *          with the project's `angular.json`: its `production` or its `development` configuration
  *

@@ -2,7 +2,7 @@
 // onCleanup() closes the feed before the effect's next run and when the component goes, so a feed is open exactly
 // while the panel shows its product and is not paused.
 import { batch, computed, defineComponent, effect, html, onCleanup, repeat, signal, when } from 'thane';
-import { type Product, fetchProducts, watchStock } from '../api.js';
+import { type Product, fetchProducts, watchStock } from '../../api.js';
 
 export const App = defineComponent(() => {
   const products = computed(async () => fetchProducts());

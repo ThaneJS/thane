@@ -2,7 +2,7 @@
 // or the selection changes a new run starts, and the answer of the run before is dropped. Each is shown as loading
 // on every run, and then by its state: when(x.loading(), …, when(x, ready, { failed })).
 import { computed, defineComponent, effect, html, repeat, signal, when } from 'thane';
-import { type Category, fetchProduct, fetchProducts } from '../api.js';
+import { type Category, fetchProduct, fetchProducts } from '../../api.js';
 
 const CATEGORIES: Category[] = ['all', 'mugs', 'shirts'];
 const price = (amount: number): string => `R${amount.toFixed(2)}`;

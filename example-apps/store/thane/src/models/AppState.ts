@@ -1,4 +1,4 @@
-import { Product } from './product.models.js';
+import { Product } from './Product.js';
 
 export interface AppStateProduct extends Product {
   cartCount: number;

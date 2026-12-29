@@ -1,6 +1,6 @@
 import { computed, effect, signal } from 'thane';
 import type { Signal } from 'thane';
-import type { AppStateProduct } from '../models/app-state.models.js';
+import type { AppStateProduct } from '../models/AppState.js';
 import { getAllProducts } from '../utils/endpoints.js';
 
 const STORAGE_KEY = 'appState';

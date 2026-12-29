@@ -11,8 +11,8 @@ Commands:
   types       Generate hidden .thane types without building
   check       Report every type error, lint error and template error, without building
   init [dir]  Create a new project in dir (default: the current directory)
-  generate component <name>
-              Create name/name.component.ts and .css (<folder>/<name> puts it in folder)
+  generate component <Name>
+              Create components/Name.ts and .css (<folder>/<Name> puts them in folder/components)
 
 Options:
   --prod, -p          Production build (default: development)
@@ -63,5 +63,5 @@ Examples:
   thane check --json           The same, one JSON object for each diagnostic
   thane build --verbose        Build with detailed logging
   thane init my-app            Create a project in ./my-app
-  thane generate component ui/user-card
-                               Create ui/user-card/user-card.component.ts and .css
+  thane generate component src/app/UserCard
+                               Create src/app/components/UserCard.ts and .css

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Files are named for what they hold, and the folder says what kind of thing that is: `components/Button.ts`, where it was `button.component.ts`. An app keeps the names it has: the build does not look at them.
+
+### Breaking
+
+- **`thane generate component` takes the name as it is exported,** and writes into a `components` folder: `thane generate component src/app/UserCard` makes `src/app/components/UserCard.ts` and `UserCard.css`. With `user-card` it stops, and the message has the name to write.
+
+### Changed
+
+- **`thane init` writes `src/app/components/App.ts`, `App.css` and `src/app/stores/Counter.ts`.** The guide for agents, the docs and the store example use the same names.
+
 ## [0.4.1] - 2026-12-29
 
 What a person typed into a field could be lost without a message, in an app that keeps it in a `linked()` signal over a `computed`. An app with such a field should move to this version; nothing has to change in its code.

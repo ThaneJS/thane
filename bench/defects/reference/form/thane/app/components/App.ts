@@ -4,7 +4,7 @@
 // changes, which a new pick or an accepted save does. A save belongs to the pick it was made in: its answer
 // changes the form only while that pick is the one shown.
 import { action, batch, computed, defineComponent, effect, html, linked, repeat, signal, when } from 'thane';
-import { type Profile, type SaveResult, fetchPeople, fetchPerson, savePerson } from '../api.js';
+import { type Profile, type SaveResult, fetchPeople, fetchPerson, savePerson } from '../../api.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const nameCheck = (name: string): string | undefined => (name.trim() === '' ? 'name is required' : undefined);

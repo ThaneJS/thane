@@ -3,8 +3,8 @@
 // dropped. The feed is an effect of the open ticket: onCleanup() closes it before the effect's next run and when the
 // view goes, so a feed is open exactly while the view shows its ticket.
 import { computed, defineComponent, effect, html, onCleanup, repeat, signal, when, type ReadonlySignal } from 'thane';
-import { type Message, fetchMessages, watchReplies } from '../api.js';
-import { next, open, opened, star } from './desk.store.js';
+import { type Message, fetchMessages, watchReplies } from '../../api.js';
+import { next, open, opened, star } from '../stores/Desk.js';
 
 export const TicketView = defineComponent<{ id: ReadonlySignal<number | undefined> }>(({ props }) => {
   const messages = computed(async () => {

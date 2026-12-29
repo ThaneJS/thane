@@ -3,14 +3,16 @@
 Thane is a TypeScript UI framework: signals for state, and `html` templates compiled into DOM updates. Nothing re-renders: a component's setup runs once. No JSX, hooks or classes. Run `thane check` after every change.
 
 This page is the manual: every form, every type, [how to start, run, build and publish
-it](#start-run-build-publish), and the common errors with fixes. The package's README, types and source add nothing an app needs. The examples are one app.
+it](#start-run-build-publish), and the common errors with fixes. The package's README, types and source add nothing.
+The examples are one app, its files in PascalCase in the folder of their kind: `components/Button.ts`, never
+`button.component.ts`.
 
 **Where data loads.** What a page is about loads in the page's `load`, before it shows:
 `definePage(pattern, load, ({ data }) => …)`. What loads again while it is on screen (a search, a list that is
 edited) is a `computed(async …)`. Never load in an action, `onMount` or a setup.
 
 ```ts
-// app/todos.store.ts
+// app/stores/Todos.ts
 import { action, computed, effect, signal, untrack } from 'thane';
 
 export type Todo = { id: number; title: string; done: boolean };
@@ -55,10 +57,10 @@ effect(() => localStorage.setItem('todos', `${left()} left of ${untrack(() => sh
 ```
 
 ```ts
-// app/todo-list.component.ts
+// app/components/TodoList.ts
 import { batch, defineComponent, html, onCleanup, ref, repeat, signal, when, type Fragment, type ReadonlySignal } from 'thane';
-import { add, added, left, openOnly, shown, todos, toggle } from './todos.store.js';
-import styles from './todo-list.component.css'; // or styles: css`…`; both scoped
+import { add, added, left, openOnly, shown, todos, toggle } from '../stores/Todos.js';
+import styles from './TodoList.css'; // or styles: css`…`; both scoped
 
 // A signal prop is typed Signal or ReadonlySignal
 const Badge = defineComponent<{ count: ReadonlySignal<number> }>(({ props }) => html`<b>${props.count()}</b>`);
@@ -120,7 +122,7 @@ export const TodoList = defineComponent<{ heading: string; footer?: Fragment }>(
 ```
 
 ```css
-/* app/todo-list.component.css */
+/* app/components/TodoList.css */
 .done {
   text-decoration: line-through;
 }
@@ -150,24 +152,24 @@ In a template:
 ```ts
 // app/routes.ts
 import { defineRoutes, searchNumber, searchString } from 'thane/router';
-import { Failed, NotFound } from './shell.component.js';
-import { todos } from './todos.store.js';
+import { Failed, NotFound } from './components/Shell.js';
+import { todos } from './stores/Todos.js';
 
 export default defineRoutes(
   {
-    '/': { component: () => import('./todo.page.js').then((m) => m.HomePage), meta: { title: 'Todos' } },
+    '/': { component: () => import('./pages/Todo.js').then((m) => m.HomePage), meta: { title: 'Todos' } },
     '/todos/:id': {
-      component: () => import('./todo.page.js').then((m) => m.TodoPage),
+      component: () => import('./pages/Todo.js').then((m) => m.TodoPage),
       meta: (route) => ({ title: `Todo ${route.params.id}` }),
       search: { page: searchNumber(1) }, // ?page=2 is route.search.page, no number is 1; also searchFlag, searchOneOf
       canEnter: async () => (await todos.load()).length > 0 || '/', // true, false or a path
     },
     '/users': {
-      component: () => import('./users.page.js').then((m) => m.UsersPage),
+      component: () => import('./pages/Users.js').then((m) => m.UsersPage),
       meta: { title: 'Users', description: 'Everyone' }, // also image, canonical, robots, jsonLd
       search: { q: searchString(''), sort: searchString('name') },
     },
-    '/users/:id': { component: () => import('./users.page.js').then((m) => m.UserPage) },
+    '/users/:id': { component: () => import('./pages/Users.js').then((m) => m.UserPage) },
     '/all': { redirectTo: '/' },
     notFound: { component: NotFound },
     error: { component: Failed }, // a page that did not load
@@ -178,10 +180,10 @@ export default defineRoutes(
 ```
 
 ```ts
-// app/users.page.ts
+// app/pages/Users.ts
 import { computed, definePage, effect, html, repeat, signal, when } from 'thane';
 import { href, setMeta } from 'thane/router';
-import { api, send } from './todos.store.js';
+import { api, send } from '../stores/Todos.js';
 
 type User = { id: number; name: string };
 
@@ -233,11 +235,11 @@ export const UserPage = definePage(
 ```
 
 ```ts
-// app/todo.page.ts
+// app/pages/Todo.ts
 import { computed, defineComponent, definePage, html, linked, when } from 'thane';
 import { navigateBack } from 'thane/router';
-import { TodoList } from './todo-list.component.js';
-import { shown } from './todos.store.js';
+import { TodoList } from '../components/TodoList.js';
+import { shown } from '../stores/Todos.js';
 
 export const HomePage = defineComponent(
   () => html`${TodoList({ heading: 'Todos', footer: html`<small>Tap</small>` })}`,
@@ -257,7 +259,7 @@ export const TodoPage = definePage('/todos/:id', ({ route }) => {
 ```
 
 ```ts
-// app/shell.component.ts
+// app/components/Shell.ts
 import { css, defineComponent, definePage, html } from 'thane';
 import { currentPath, href, isActive, navigate } from 'thane/router';
 
@@ -288,7 +290,7 @@ export const Failed = definePage('error', ({ route }) => html`<p>${String(route.
 import { css, mount, registerGlobalStyles } from 'thane';
 import { markActiveLinks, viewTransition } from 'thane/router';
 import routes from './app/routes.js';
-import { Shell } from './app/shell.component.js';
+import { Shell } from './app/components/Shell.js';
 
 registerGlobalStyles(css`
   body {
@@ -350,17 +352,17 @@ public/        copied to the site's root: public/favicon.svg is /favicon.svg
 }
 ```
 
-- `thane dev` serves a development build on port 4200 (`--port 3000`) and updates the open pages as files change.
+- `thane dev` serves a development build on port 4200 (`--port 3000`) and updates open pages.
 - `thane build --prod` writes `dist/`: `index.html` and scripts. `console.*` calls are
   taken out.
 - `thane serve --prod` builds that and serves it: hashed scripts as immutable, the rest as `no-cache`, an unknown path as
   `index.html`. As `npm start`: `THANE_API_URL=$API_URL thane serve --prod --port $PORT`.
 - `thane --help` lists the options. `thane.config.json` takes them too: `{ "port": 3000 }`.
 
-**An app needs no server of its own.** `dist/` is files: put it on any static host, with `index.html` as the answer for a
+**An app needs no server.** `dist/` is files: put it on any static host, with `index.html` as the answer for a
 path without a file. The pages load their data in the browser, from many addresses too. `thane build --prod --prerender`
-also writes what each page shows into its HTML. Write a server only for an API of your own, a
-secret key or a real 404 status:
+also writes what each page shows into its HTML. Write a server only for your own API, a secret key or
+a real 404:
 
 ```js
 // server.js, run by: bun server.js

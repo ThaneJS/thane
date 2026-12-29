@@ -1,5 +1,5 @@
 import React, { createContext, useReducer, useContext, ReactNode, useEffect } from 'react';
-import { Action, AppState } from '../models/app-state.models';
+import { Action, AppState } from '../models/AppState';
 import { addToCartHandler, removeFromCartHandler, setProductsHandler } from './ReducerHandlers';
 
 const initialState: AppState = {

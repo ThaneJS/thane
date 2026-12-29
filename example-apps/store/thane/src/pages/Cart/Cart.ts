@@ -1,6 +1,6 @@
 import { computed, defineComponent, html, when, repeat } from 'thane';
 import styles from './Cart.module.css';
-import { cartCount, products, removeFromCart } from '../../state/global-state.js';
+import { cartCount, products, removeFromCart } from '../../stores/GlobalState.js';
 
 export const CartPage = defineComponent(() => {
   const cartProducts = computed(() => products().filter((p) => p().cartCount > 0));

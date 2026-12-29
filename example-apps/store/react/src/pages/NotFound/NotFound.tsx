@@ -1,6 +1,6 @@
 import { useNavigate, useRouteError } from 'react-router-dom';
 import styles from './NotFound.module.css';
-import { RouteError } from '../../models/router.models';
+import { RouteError } from '../../models/Router';
 
 interface NotFoundProps {
   propsError?: RouteError;

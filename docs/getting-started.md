@@ -23,7 +23,7 @@ Open `http://localhost:4200`. The page has a button that counts its clicks, and 
 with its state kept.
 
 `thane init` writes nine files. The app starts in `src/main.ts`, its first component is
-`src/app/app.component.ts`, and `AGENTS.md` is the guide that a coding agent reads before it works on the app.
+`src/app/components/App.ts`, and `AGENTS.md` is the guide that a coding agent reads before it works on the app.
 
 In a project of your own, run `bun add thane`, write an `index.html` and a `src/main.ts`, and extend Thane's
 `tsconfig.json`:
@@ -41,7 +41,7 @@ A component is a function that runs once and returns its markup. Its name gives 
 `<price-tag>`.
 
 ```typescript
-// src/app/price-tag/price-tag.component.ts
+// src/app/components/PriceTag.ts
 import { css, defineComponent, html } from 'thane';
 
 export const PriceTag = defineComponent<{ amount: number }>(({ props }) => ({
@@ -60,7 +60,7 @@ Another component shows it with a call, `${PriceTag({ amount: 3.5 })}`. Its styl
 ```typescript
 // src/main.ts
 import { mount } from 'thane';
-import { App } from './app/app.component.js';
+import { App } from './app/components/App.js';
 
 mount(App);
 ```
@@ -73,9 +73,9 @@ mount(App);
 A signal holds a value. `cups()` reads it, and `cups(2)` writes it. A `computed()` is worked out from others.
 
 ```typescript
-// src/app/order/order.component.ts
+// src/app/components/Order.ts
 import { computed, defineComponent, html, signal } from 'thane';
-import { PriceTag } from '../price-tag/price-tag.component.js';
+import { PriceTag } from './PriceTag.js';
 
 export const Order = defineComponent(() => {
   const cups = signal(1);
@@ -101,7 +101,7 @@ the line to write.
 `bind:value` ties a field to a signal.
 
 ```typescript
-// src/app/tasks/tasks.component.ts
+// src/app/components/Tasks.ts
 import { defineComponent, html, repeat, signal } from 'thane';
 
 export const Tasks = defineComponent(() => {
@@ -142,7 +142,7 @@ An `async` computed loads its value, and loads again when a signal that it read 
 is:
 
 ```typescript
-// src/app/people/people.component.ts
+// src/app/pages/People.ts
 import { computed, defineComponent, html, repeat, signal, when } from 'thane';
 
 type Person = { id: string; name: string };
@@ -180,18 +180,18 @@ Each keystroke cancels the request before it, and the newest answer wins. A chan
 A route table gives each page its address. A page can load its data before it shows, and links are plain `<a href>`:
 
 ```typescript
-// src/routes.ts
+// src/app/routes.ts
 import { defineRoutes } from 'thane/router';
 
 export default defineRoutes({
-  '/': { component: () => import('./app/people/people.component.js').then((m) => m.People) },
-  '/people/:id': { component: () => import('./pages/person.page.js').then((m) => m.PersonPage) },
-  notFound: { component: () => import('./pages/missing.page.js').then((m) => m.MissingPage) },
+  '/': { component: () => import('./pages/People.js').then((m) => m.People) },
+  '/people/:id': { component: () => import('./pages/Person.js').then((m) => m.PersonPage) },
+  notFound: { component: () => import('./pages/Missing.js').then((m) => m.MissingPage) },
 });
 ```
 
 ```typescript
-// src/pages/person.page.ts
+// src/app/pages/Person.ts
 import { definePage, html } from 'thane';
 
 export const PersonPage = definePage(

@@ -129,7 +129,7 @@ const INVALID: Record<string, [string, RegExp]> = {
   ],
   'a loader that gives a module with a default export, and not the page': [
     "defineRoutes({ '/about': { component: () => Promise.resolve({ default: aboutPage }) }, notFound: { component: plain } });",
-    /A lazy page is picked from its module by name: \(\) => import\('\.\/home\.page\.js'\)\.then\(\(m\) => m\.HomePage\)/,
+    /A lazy page is picked from its module by name: \(\) => import\('\.\/pages\/Home\.js'\)\.then\(\(m\) => m\.HomePage\)/,
   ],
   'a loader that gives a module of named exports': [
     "defineRoutes({ '/about': { component: () => Promise.resolve({ aboutPage }) }, notFound: { component: plain } });",

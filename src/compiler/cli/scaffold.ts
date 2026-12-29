@@ -1,7 +1,7 @@
 /**
- * `thane init` and `thane generate component`: the files of a new project, and of a new component, in the layout
- * an Angular project has (`name.component.ts` and `name.component.css` side by side). Neither writes over a file
- * that exists.
+ * `thane init` and `thane generate component`: the files of a new project, and of a new component. A file has the
+ * name of what it holds, in PascalCase, and its folder says what kind of thing that is: `components/UserCard.ts`
+ * with `components/UserCard.css` beside it, `stores/Counter.ts`. Neither command writes over a file that exists.
  *
  * A new project has one of each thing an app is made of, so that the next one has a place: a component with its
  * styles, a store that holds its state, the `check` script, and the guide for agents (AGENTS.md) at its root,
@@ -12,15 +12,19 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { bunVersion, packageRoot, thaneVersion } from './own-package.js';
 
-/** `user-card` → `UserCard`, the name the component is exported under (its selector is derived from it) */
+/** A component's name: its file's, and that of its export, from which its selector is derived */
+const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
+
+/** `user-card` → `UserCard`, for the message about a name that is written another way */
 const pascalCase = (name: string): string =>
   name
-    .split('-')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
     .map((part) => part[0]!.toUpperCase() + part.slice(1))
     .join('');
 
-/** Lowercase words joined by hyphens: a component's file name, and the selector derived from its export */
-const COMPONENT_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+/** The folder of components */
+const COMPONENTS = 'components';
 
 /**
  * The guide for agents as the new project gets it: the package's AGENTS.md under a first line that names the
@@ -56,33 +60,37 @@ const writeNew = (root: string, files: Record<string, string>): string[] => {
   return Object.keys(files).map(shown);
 };
 
-/** A component's two files, in `dir`: `name.component.ts` and `name.component.css` */
+/** A component's two files, in `dir`: `Name.ts` and `Name.css` */
 export const componentFiles = (dir: string, name: string): Record<string, string> => {
   if (!COMPONENT_NAME.test(name)) {
-    throw new Error(`[thane] A component's name is lowercase words joined by hyphens, like user-card: '${name}'`);
+    const meant = pascalCase(name);
+    const like = COMPONENT_NAME.test(meant) ? meant : 'UserCard';
+    throw new Error(`[thane] A component's name is written as its export is, ${like}: '${name}'`);
   }
   return {
-    [join(dir, `${name}.component.ts`)]: [
+    [join(dir, `${name}.ts`)]: [
       "import { defineComponent, html } from 'thane';",
-      `import styles from './${name}.component.css';`,
+      `import styles from './${name}.css';`,
       '',
-      `export const ${pascalCase(name)} = defineComponent(() => ({`,
+      `export const ${name} = defineComponent(() => ({`,
       `  template: html\`<p>${name} works</p>\`,`,
       '  styles,',
       '}));',
       '',
     ].join('\n'),
-    [join(dir, `${name}.component.css`)]: 'p {\n  margin: 0;\n}\n',
+    [join(dir, `${name}.css`)]: 'p {\n  margin: 0;\n}\n',
   };
 };
 
 /**
- * `thane generate component <path>`: a component in a folder of its name, under the current directory:
- * `ui/user-card` writes `ui/user-card/user-card.component.ts` and `.css`.
+ * `thane generate component <path>`: a component in the `components` folder of the folder that is named, under the
+ * current directory. `src/app/UserCard` writes `src/app/components/UserCard.ts` and `.css`, and so does
+ * `src/app/components/UserCard`.
  */
 export const generateComponent = (path: string, cwd: string): string[] => {
-  const name = basename(path);
-  return writeNew(cwd, componentFiles(path, name));
+  const folder = dirname(path);
+  const inComponents = basename(resolve(cwd, folder)) === COMPONENTS;
+  return writeNew(cwd, componentFiles(inComponents ? folder : join(folder, COMPONENTS), basename(path)));
 };
 
 /** `thane init [dir]`: a new project in `dir` (the current directory by default), ready for `bun install` */
@@ -126,12 +134,12 @@ export const initProject = (dir: string): string[] => {
       '</html>',
       '',
     ].join('\n'),
-    'src/main.ts': "import { mount } from 'thane';\nimport { App } from './app/app.component.js';\n\nmount(App);\n",
+    'src/main.ts': "import { mount } from 'thane';\nimport { App } from './app/components/App.js';\n\nmount(App);\n",
     // The app component counts its clicks: the store holds the count, and the template shows and changes it
-    [join('src/app', 'app.component.ts')]: [
+    [join('src/app', COMPONENTS, 'App.ts')]: [
       "import { defineComponent, html } from 'thane';",
-      "import { count, doubled, increment } from './app.store.js';",
-      "import styles from './app.component.css';",
+      "import { count, doubled, increment } from '../stores/Counter.js';",
+      "import styles from './App.css';",
       '',
       'export const App = defineComponent(() => ({',
       '  template: html`<main>',
@@ -143,8 +151,8 @@ export const initProject = (dir: string): string[] => {
       '}));',
       '',
     ].join('\n'),
-    [join('src/app', 'app.component.css')]: 'main {\n  font-family: system-ui, sans-serif;\n  padding: 2rem;\n}\n',
-    [join('src/app', 'app.store.ts')]: [
+    [join('src/app', COMPONENTS, 'App.css')]: 'main {\n  font-family: system-ui, sans-serif;\n  padding: 2rem;\n}\n',
+    [join('src/app', 'stores', 'Counter.ts')]: [
       "import { computed, signal } from 'thane';",
       '',
       '// A store is a module of signals. Every component that imports one follows it, and the functions that',

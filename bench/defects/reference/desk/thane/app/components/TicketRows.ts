@@ -1,8 +1,8 @@
 // The rows of a list of tickets, for the Inbox and the Starred view: `loading tickets` until the first answer, and
 // the failure of that answer with its retry.
 import { defineComponent, html, repeat, when, type ReadonlySignal } from 'thane';
-import type { Ticket } from '../api.js';
-import { open, star, tickets } from './desk.store.js';
+import type { Ticket } from '../../api.js';
+import { open, star, tickets } from '../stores/Desk.js';
 
 const label = (ticket: Ticket): string => {
   const marks = [ticket.unread ? 'unread' : '', ticket.starred ? 'starred' : ''].filter(Boolean);

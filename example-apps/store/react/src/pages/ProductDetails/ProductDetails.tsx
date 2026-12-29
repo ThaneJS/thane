@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom';
 import styles from './ProductDetails.module.css';
 import { useAppState } from '../../context/AppStateProvider';
 import NotFound from '../NotFound/NotFound';
-import { RouteError } from '../../models/router.models';
+import { RouteError } from '../../models/Router';
 import addToCartIcon from '../../assets/icons/add-to-cart.svg';
 
 export default function ProductDetails() {

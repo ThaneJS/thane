@@ -131,20 +131,20 @@ export const FACTS: Record<Arm, ArmFacts> = {
   },
   thane: {
     title: 'Thane',
-    entry: 'src/app/app.component.ts',
+    entry: 'src/app/components/App.ts',
     apiTypes: 'api.d.ts',
     files: {
       'tsconfig.json': JSON.stringify({ extends: 'thane/tsconfig.json' }, null, 2) + '\n',
       'index.html':
         '<!DOCTYPE html>\n<html lang="en">\n  <head>\n    <meta charset="UTF-8" />\n    <title>app</title>\n  </head>\n  <body></body>\n</html>\n',
-      'src/main.ts': "import { mount } from 'thane';\nimport { App } from './app/app.component.js';\n\nmount(App);\n",
+      'src/main.ts': "import { mount } from 'thane';\nimport { App } from './app/components/App.js';\n\nmount(App);\n",
     },
     language:
       'Thane with TypeScript, a framework whose compiler turns `html` templates into DOM code. Little about it ' +
       'is online, and it differs from React, Solid and Lit. Its guide is `AGENTS.md` in this directory: read it ' +
       'first. This directory is a project as `thane init` makes one: `src/main.ts` (given; do not change it) ' +
-      'mounts `App`, which `src/app/app.component.ts` must export. You may add files under `src/`. The only ' +
-      'installed package is thane. Import the backend from `src/api.js` (`../api.js` from the app component).',
+      'mounts `App`, which `src/app/components/App.ts` must export. You may add files under `src/`. The only ' +
+      'installed package is thane. Import the backend from `src/api.js` (`../../api.js` from the app component).',
     checker: '`thane check`: the TypeScript compiler (strict), and the rules and template checks of the Thane compiler',
   },
   angular: {

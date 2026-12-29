@@ -1,3 +1,3 @@
-import { Product } from './product.models.js';
+import { Product } from './Product';
 
 export type ProductListApiResponse = Product[];

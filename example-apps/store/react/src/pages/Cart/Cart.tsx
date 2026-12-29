@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateProvider';
 import styles from './Cart.module.css';
-import { AppStateProduct } from '../../models/app-state.models';
+import { AppStateProduct } from '../../models/AppState';
 
 export default function Cart() {
   const { state, dispatch } = useAppState();

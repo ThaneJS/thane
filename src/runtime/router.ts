@@ -218,7 +218,7 @@ export interface UntypedRouteContext extends RouteContextBase<string, Record<str
 //  Public types
 // ─────────────────────────────────────────────────────────────
 
-/** A function that loads a route's page: `() => import('./home.page.js').then((m) => m.HomePage)` */
+/** A function that loads a route's page: `() => import('./pages/Home.js').then((m) => m.HomePage)` */
 export type LazyRouteComponent = () => Promise<any>;
 export type EagerRouteComponent = Component<any> | Page;
 export type RouteComponent = LazyRouteComponent | EagerRouteComponent;
@@ -387,7 +387,7 @@ type WrongRoute<
 type Misplaced<X, K extends string> = X extends Page<infer P> ? WrongRoute<P, K> : X;
 /** What the type checker shows for a loader that gives its module and not the page in it */
 type GivesModule =
-  "A lazy page is picked from its module by name: () => import('./home.page.js').then((m) => m.HomePage)";
+  "A lazy page is picked from its module by name: () => import('./pages/Home.js').then((m) => m.HomePage)";
 /**
  * A loader gives the page, picked from its module by the name it is exported under. One that gives the module
  * itself is an error: a page is a named export, and the router looks for no default one.
@@ -975,7 +975,7 @@ const enterRoute = async (scrollAction: ScrollAction, popScrollPosition: Offset 
         throw new Error(
           typeof __THANE_DEV__ === 'undefined' || __THANE_DEV__
             ? `[thane-router] The loader of the route "${match.pattern}" gave no page. Pick the page from its module: ` +
-                "component: () => import('./about.page.js').then((m) => m.AboutPage)."
+                "component: () => import('./pages/About.js').then((m) => m.AboutPage)."
             : `The route "${match.pattern}" gave no page.`,
         );
       }

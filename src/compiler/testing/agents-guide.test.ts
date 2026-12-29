@@ -211,14 +211,14 @@ describe('a page that is one app', () => {
         page(
           '```ts\n// main.ts\nimport { a } from "./app/a.js";\n\nconsole.log(a);\n```',
           '```ts\n// app/a.ts\nexport const a = `one`;\n```',
-          '```css\n/* app/a.component.css */\np {\n  margin: 0;\n}\n```',
+          '```css\n/* app/components/A.css */\np {\n  margin: 0;\n}\n```',
           '```text\nnot a file\n```',
         ),
       ),
     ).toEqual({
       'src/main.ts': 'import { a } from "./app/a.js";\n\nconsole.log(a);\n',
       'src/app/a.ts': 'export const a = `one`;\n',
-      'src/app/a.component.css': 'p {\n  margin: 0;\n}\n',
+      'src/app/components/A.css': 'p {\n  margin: 0;\n}\n',
     });
   });
 

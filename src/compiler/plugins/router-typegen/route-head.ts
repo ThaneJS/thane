@@ -73,7 +73,7 @@ export interface RouteTableHead {
   /**
    * Every route: not `notFound`, `error` and `loading`, which have no path. `meta` is null when the route
    * computes it (a function). `component` is the source file the route loads its component from,
-   * `() => import('./home.page.js')`, and null for a component given itself, a redirect, and a loader the source
+   * `() => import('./pages/Home.js')`, and null for a component given itself, a redirect, and a loader the source
    * does not show
    */
   routes: Array<{ path: string; meta: Record<string, unknown> | null; component: string | null }>;

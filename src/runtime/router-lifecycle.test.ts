@@ -730,7 +730,7 @@ describe('route context', () => {
       expect(log).toContain('mount ERR into outlet');
       expect(seen.route.error.message).toBe(
         '[thane-router] The loader of the route "/a" gave no page. Pick the page from its module: ' +
-          "component: () => import('./about.page.js').then((m) => m.AboutPage).",
+          "component: () => import('./pages/About.js').then((m) => m.AboutPage).",
       );
       expect(errors[0]![0]).toBe('[thane-router] Failed to load route:');
     });

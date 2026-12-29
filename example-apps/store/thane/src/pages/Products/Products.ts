@@ -2,7 +2,7 @@ import { defineComponent, html, when } from 'thane';
 import styles from './Products.module.css';
 import { ProductGrid } from '../../components/ProductGrid/ProductGrid.js';
 import { Loader } from '../../components/Loader/Loader.js';
-import { catalogue, products } from '../../state/global-state.js';
+import { catalogue, products } from '../../stores/GlobalState.js';
 
 export const ProductsPage = defineComponent(() => ({
   template: html`

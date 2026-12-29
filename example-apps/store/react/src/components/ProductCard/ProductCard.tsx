@@ -2,7 +2,7 @@ import styles from './ProductCard.module.css';
 import { useAppState } from '../../context/AppStateProvider';
 import addToCartIcon from '../../assets/icons/add-to-cart.svg';
 import { useNavigate } from 'react-router-dom';
-import { AppStateProduct } from '../../models/app-state.models';
+import { AppStateProduct } from '../../models/AppState';
 
 interface ProductCardProps {
   product: AppStateProduct;

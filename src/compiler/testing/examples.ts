@@ -111,7 +111,7 @@ const CSS_FILE = /^\/\* ([\w./-]+\.css) \*\/$/;
 /**
  * The files of a page whose examples are one app, by their paths from the project's root: each `ts` block is
  * one file, named by its first line (`// app/routes.ts` is `src/app/routes.ts`), and so is each `css` block
- * (`/* app/card.component.css *\/`). A block of either kind without its name is an error, so that no example
+ * (`/* app/components/Card.css *\/`). A block of either kind without its name is an error, so that no example
  * of the page goes unchecked.
  */
 export const filesOfApp = (text: string): Record<string, string> => {

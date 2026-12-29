@@ -1,7 +1,7 @@
 import { defineComponent, html, when } from 'thane';
 import { isActive } from 'thane/router';
 import styles from './Navbar.module.css';
-import { cartCount } from '../../state/global-state.js';
+import { cartCount } from '../../stores/GlobalState.js';
 
 export const Navbar = defineComponent(() => ({
   template: html`

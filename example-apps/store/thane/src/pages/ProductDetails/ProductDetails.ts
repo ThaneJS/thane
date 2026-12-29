@@ -1,7 +1,7 @@
 import { defineComponent, definePage, html, when } from 'thane';
 import styles from './ProductDetails.module.css';
 import { Loader } from '../../components/Loader/Loader.js';
-import { addToCart, catalogue, products } from '../../state/global-state.js';
+import { addToCart, catalogue, products } from '../../stores/GlobalState.js';
 
 // Shown once the catalogue is in, so its setup finds the product. The product is a signal, or undefined for an id
 // no product has: when() shows its branch while there is one

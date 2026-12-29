@@ -53,7 +53,7 @@ ask (a change shown before it is saved, a feed to close), so a mistake of that k
 | `react`   | React 19.3, with @tanstack/react-query | `src/App.tsx`              | `tsc` (strict) and ESLint with eslint-plugin-react-hooks' recommended rules          | none: the package ships none                                         |
 | `solid`   | Solid 2.0.5                            | `src/App.tsx`              | `tsc` (strict) and ESLint with eslint-plugin-solid's Solid 2 rules                   | `node_modules/solid-js/CHEATSHEET.md` and `skills/`                  |
 | `rx`      | ReactiveScript 0.3.1 (on Solid 2.0)    | `src/main.rx`              | the ReactiveScript compiler's checker: its rules, and no types                       | `node_modules/@reactivescript/compiler/guide/`                       |
-| `thane`   | Thane, packed from this working tree   | `src/app/app.component.ts` | `thane check`                                                                        | `AGENTS.md` at the project's root, as `thane init` writes it         |
+| `thane`   | Thane, packed from this working tree   | `src/app/components/App.ts` | `thane check`                                                                        | `AGENTS.md` at the project's root, as `thane init` writes it         |
 | `angular` | Angular 22.3 (zoneless), with rxjs     | `src/app/app.ts`           | `ngc` (strict, `strictTemplates`) and ESLint with angular-eslint's recommended rules | `AGENTS.md` at the project's root, as `ng new --ai-config` writes it |
 
 One rule decides what an arm's agent may read: the documentation its framework's npm package ships, where the

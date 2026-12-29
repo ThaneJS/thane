@@ -1,8 +1,8 @@
 import { defineComponent, html, when } from 'thane';
 import type { Signal } from 'thane';
 import { navigate } from 'thane/router';
-import type { AppStateProduct } from '../../models/app-state.models.js';
-import { addToCart } from '../../state/global-state.js';
+import type { AppStateProduct } from '../../models/AppState.js';
+import { addToCart } from '../../stores/GlobalState.js';
 import styles from './ProductCard.module.css';
 
 export const ProductCard = defineComponent<{ product: Signal<AppStateProduct> }>(({ props }) => {
