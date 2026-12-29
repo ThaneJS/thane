@@ -160,6 +160,11 @@ A run directory is named `<spec>-<arm>-<n>`. A results folder holds `runs/` (eac
 `src/`, its `.runlog`, `session.json` and `reply.txt`), `results.json` (the scores) and, when a run was void,
 `void/` with that run and its reason.
 
+The source files of the Thane runs have had the names of today since 29 December 2026: `app/components/App.ts`, where
+the agent had written `app/app.component.ts`, as Thane's guide said at the time. Only the names and the imports that
+follow from them changed (726 lines), every run builds to the same app as before or fails with the same codes, and the
+scores are those of the day. `.runlog` and `reply.txt` are untouched, so they name the files as the agent did.
+
 ## What the Numbers Do Not Say
 
 - **Isolation is by instruction.** The prompt tells an agent to stay in its run directory. Nothing stops it from

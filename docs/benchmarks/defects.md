@@ -976,6 +976,7 @@ bun bench/defects/harness/report.ts bench/defects/results/small-2026-12-24/resul
 
 The last five print the tables of this page from the scores. `bench/defects/results/` has every set: each run as
 its session left it, with its run log, its reply and what the session cost.
-[The README](../../bench/defects/README.md) has the commands that make a run and score it.
+[The README](../../bench/defects/README.md) has the commands that make a run and score it,
+and says which files of the Thane runs were renamed since.
 
 ← [Back to Docs](../README.md)
