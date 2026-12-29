@@ -266,7 +266,16 @@ describe('watchFileForChanges', () => {
     try {
       for (const count of [1, 2]) {
         writeFileSync(next, `<p>${count + 1}</p>`);
-        renameSync(next, file);
+        // Windows refuses it for a moment while a virus scanner reads the file
+        for (let tries = 1; ; tries++) {
+          try {
+            renameSync(next, file);
+            break;
+          } catch (error) {
+            if (tries === 100) throw error;
+            await Bun.sleep(20);
+          }
+        }
         await waitFor(`change ${count}`, () => calls === count);
       }
     } finally {
