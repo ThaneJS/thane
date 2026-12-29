@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { BROWSER_VARIABLE, findBrowser, NO_BROWSER } from './browser.js';
 import { pageScript } from './page.js';
 import * as prerenderer from './prerender.js';
-import { fileAt, prerender, type PrerenderPage } from './prerender.js';
+import { fileAt, pagesAtOnce, prerender, type PrerenderPage } from './prerender.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createBundler } from '../../bundler.js';
 import { PostBuildPlugin } from '../../plugins/post-build-processor/post-build-processor.js';
@@ -138,6 +138,10 @@ describe('the file of the output folder a path is', () => {
       else process.env[BROWSER_VARIABLE] = before;
     }
   });
+});
+
+test('two pages are open for each core, and never fewer than 4 or more than 16', () => {
+  expect([1, 2, 4, 8, 16, 64].map(pagesAtOnce)).toEqual([4, 4, 8, 16, 16, 16]);
 });
 
 describe('a build with and without --prerender', () => {

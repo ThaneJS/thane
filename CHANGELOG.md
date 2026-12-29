@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A prerendered page has the title and the head tags that the page itself gives.** What `setMeta()` sets, and what a route's `meta` function returns, was right in the browser and missing in the file that `thane build --prerender` writes, so a link preview showed the title of the route table, or none. The build now reads the head from the page it has opened, as it reads the content. An app built with `--prerender` grows by about 50 bytes for it, before compression.
 
+### Changed
+
+- **`thane build --prerender` opens more pages at once**: two for each core of the machine, from 4 to 16. A site of 202 pages takes 21.5 seconds where it took 35 on a machine with 16 cores, and 28 on one with 4; the pages are the same. The time that is left goes into opening windows, which a browser without windows does not: with `THANE_BROWSER` set to a `chrome-headless-shell`, which Chrome publishes for this, the same site takes 7 seconds.
+
 ## [0.5.0] - 2026-12-29
 
 Files are named for what they hold, and the folder says what kind of thing that is: `components/Button.ts`, where it was `button.component.ts`. An app keeps the names it has: the build does not look at them. And a prerendered page always has its app's content, or the build says that it has not.

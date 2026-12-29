@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { minifyStylesheet } from '../../bundler.js';
 import type { HeadTag } from '../../../runtime/router-head.js';
@@ -50,6 +51,12 @@ export const FALLBACK_PAGE = '200.html';
 /** How long a page gets to come to rest, and how long without a request counts as rest */
 const SETTLE_TIMEOUT = 20_000;
 const QUIET = 300;
+
+/**
+ * How many pages are open at once. A page spends most of its time at rest, so two for each core keep a machine
+ * busy; more would leave a page waiting for a core so long that it looks at rest
+ */
+export const pagesAtOnce = (cores: number): number => Math.min(16, Math.max(4, cores * 2));
 
 /** How many times a page is opened when files of the site do not arrive, and how long it waits before each */
 const VISITS = 3;
@@ -398,7 +405,7 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
       // A page that fails the build ends the browser, and with it the reads of the others
       visits = await inTurns(
         pages,
-        4,
+        pagesAtOnce(availableParallelism()),
         (page) => visitPage(browser, server.origin, basePath + page.route, isFile),
         () => void browser.close(),
       );
