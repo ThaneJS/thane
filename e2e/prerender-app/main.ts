@@ -5,9 +5,9 @@
  * not meet another app's.
  */
 import { mount } from 'thane';
-import { PrBanner } from './banner.js';
+import { PrBanner } from './components/Banner.js';
 import Routes from './routes.js';
-import { PrShell } from './shell.js';
+import { PrShell } from './components/Shell.js';
 
 mount(PrBanner, { target: document.getElementById('banner')! });
 mount(PrShell, { routes: Routes });

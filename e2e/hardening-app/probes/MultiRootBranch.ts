@@ -1,0 +1,16 @@
+import { defineComponent, signal, html, when } from 'thane';
+import { expose } from '../services/Expose.js';
+
+// when() branches with more than one root node. The first section's then-branch has
+// two root elements; the second section's then-branch is text only.
+export const HardeningMultiRootBranch = defineComponent(() => {
+  const two = signal(true);
+  const text = signal(true);
+  const n = signal(1);
+  expose('multiRootBranch', { two, text, n });
+  // prettier-ignore
+  return html`<div>
+      <section class="multi-root-two">${when(two(), html`<b class="multi-root-a">A</b><i class="multi-root-b">${n()}</i>`, html`<u class="multi-root-e">E</u>`)}</section>
+      <section class="multi-root-text">${when(text(), html`text-${n()}`, html`<u class="multi-root-text-else">else</u>`)}</section>
+    </div>`;
+});

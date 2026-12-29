@@ -1,0 +1,11 @@
+import { defineComponent, signal, html } from 'thane';
+import { expose } from '../services/Expose.js';
+
+// An event on an element with an empty id attribute. The id lookup ran
+// querySelector('#'), which throws.
+export const HardeningEmptyIdEvent = defineComponent(() => {
+  const clicks = signal(0);
+  expose('emptyIdEvent', { clicks });
+  // prettier-ignore
+  return html`<div class="empty-id"><button id="" class="empty-id-btn" @click=${() => clicks(clicks() + 1)}>${clicks()}</button></div>`;
+});

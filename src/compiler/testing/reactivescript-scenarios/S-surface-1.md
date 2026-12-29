@@ -6,7 +6,7 @@ The programs that ReactiveScript's scenario [S-surface-1](https://github.com/sol
 
 A computed logs. A computed runs when it is made and once for each change of what it read: the log has one line for each value.
 
-Port: `e2e/scenarios-app/ports/surface-1-1.ts`
+Port: `e2e/scenarios-app/ports/Surface1V1.ts`
 
 ## 2. W-2: refused (THANE418)
 

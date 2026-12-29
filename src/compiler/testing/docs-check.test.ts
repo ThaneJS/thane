@@ -384,7 +384,7 @@ describe('the docs check itself', () => {
     ).toEqual([]);
     expect(
       checkBlocks(
-        page('```ts', "'/users/:id': { component: () => import('./pages/user.js').then((m) => m.UserPage) },", '```'),
+        page('```ts', "'/users/:id': { component: () => import('./pages/User.js').then((m) => m.UserPage) },", '```'),
       ),
     ).toEqual([]);
   });

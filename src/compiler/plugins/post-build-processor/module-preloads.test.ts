@@ -29,12 +29,12 @@ const OUTPUTS: Metafile['outputs'] = {
   ),
   'dist/chunk-router.js': output(imports('dist/chunk-signal.js')),
   'dist/chunk-signal.js': output([]),
-  'dist/home.js': output(imports('dist/chunk-signal.js', 'dist/chunk-list.js'), 'src/pages/home.ts'),
+  'dist/home.js': output(imports('dist/chunk-signal.js', 'dist/chunk-list.js'), 'src/pages/Home.ts'),
   'dist/chunk-list.js': output([...imports('dist/chunk-router.js', 'dist/home.js'), loads('dist/chunk-late.js')]),
   'dist/chunk-late.js': output([]),
   'dist/about.js': output(
     [...imports('dist/styles.css'), { path: 'https://cdn.example/x.js', kind: 'import-statement', external: true }],
-    'src/pages/about.ts',
+    'src/pages/About.ts',
   ),
   'dist/styles.css': output([]),
 };
@@ -54,26 +54,26 @@ describe('the files a page preloads', () => {
   });
 
   test('the output of a source file is the one the bundler made its entry', () => {
-    expect(outputOf(OUTPUTS, resolve('src/pages/home.ts'))).toBe('dist/home.js');
-    expect(outputOf(OUTPUTS, 'src/pages/about.ts')).toBe('dist/about.js');
-    expect(outputOf(OUTPUTS, 'src/pages/team.ts')).toBeUndefined();
+    expect(outputOf(OUTPUTS, resolve('src/pages/Home.ts'))).toBe('dist/home.js');
+    expect(outputOf(OUTPUTS, 'src/pages/About.ts')).toBe('dist/about.js');
+    expect(outputOf(OUTPUTS, 'src/pages/Team.ts')).toBeUndefined();
   });
 
   test("a page lists the entry's imports, then its route's file with what that imports and the entry does not", () => {
-    expect(preloadsOf(OUTPUTS, ['dist/main.js'], 'src/pages/home.ts')).toEqual([
+    expect(preloadsOf(OUTPUTS, ['dist/main.js'], 'src/pages/Home.ts')).toEqual([
       'dist/chunk-router.js',
       'dist/chunk-signal.js',
       'dist/home.js',
       'dist/chunk-list.js',
     ]);
-    expect(preloadsOf(OUTPUTS, ['dist/main.js'], 'src/pages/about.ts')).toEqual([
+    expect(preloadsOf(OUTPUTS, ['dist/main.js'], 'src/pages/About.ts')).toEqual([
       'dist/chunk-router.js',
       'dist/chunk-signal.js',
       'dist/about.js',
     ]);
     // A route whose component is in the entry, or whose file the build did not split off
     expect(preloadsOf(OUTPUTS, ['dist/main.js'], null)).toEqual(['dist/chunk-router.js', 'dist/chunk-signal.js']);
-    expect(preloadsOf(OUTPUTS, ['dist/main.js'], 'src/pages/team.ts')).toEqual([
+    expect(preloadsOf(OUTPUTS, ['dist/main.js'], 'src/pages/Team.ts')).toEqual([
       'dist/chunk-router.js',
       'dist/chunk-signal.js',
     ]);

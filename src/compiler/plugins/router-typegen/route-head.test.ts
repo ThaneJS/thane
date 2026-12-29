@@ -99,33 +99,33 @@ describe('static values', () => {
     const { dir, routes } = project({
       'src/routes.ts': [
         "import { defineRoutes } from 'thane/router';",
-        "import { Missing } from './pages/missing.js';",
-        "const load = () => import('./pages/team.js');",
+        "import { Missing } from './pages/Missing.js';",
+        "const load = () => import('./pages/Team.js');",
         'export default defineRoutes({',
-        "  '/': { component: () => import('./pages/home.js').then((m) => m.HomePage) },",
-        "  '/about': { component: () => import('./pages/about.js').then((m) => m.AboutPage), meta: { title: 'About' } },",
-        "  '/users/:id': { component: async () => (await import('./pages/home.js')).UserPage },",
+        "  '/': { component: () => import('./pages/Home.js').then((m) => m.HomePage) },",
+        "  '/about': { component: () => import('./pages/About.js').then((m) => m.AboutPage), meta: { title: 'About' } },",
+        "  '/users/:id': { component: async () => (await import('./pages/Home.js')).UserPage },",
         "  '/old': { redirectTo: '/' },",
         "  '/team': { component: load },",
         "  '/gone': { component: Missing },",
-        "  '/lost': { component: () => import('./pages/nowhere.js').then((m) => m.LostPage) },",
+        "  '/lost': { component: () => import('./pages/Nowhere.js').then((m) => m.LostPage) },",
         '  notFound: { component: Missing },',
         '});',
       ].join('\n'),
-      'src/pages/home.ts': 'export const HomePage = 1;\nexport const UserPage = 2;\n',
-      'src/pages/about.ts': 'export const AboutPage = 1;\n',
-      'src/pages/team.ts': 'export const TeamPage = 1;\n',
-      'src/pages/missing.ts': 'export const Missing = 1;\n',
+      'src/pages/Home.ts': 'export const HomePage = 1;\nexport const UserPage = 2;\n',
+      'src/pages/About.ts': 'export const AboutPage = 1;\n',
+      'src/pages/Team.ts': 'export const TeamPage = 1;\n',
+      'src/pages/Missing.ts': 'export const Missing = 1;\n',
     });
     const [table] = await readRouteTableHeads(routes, createModuleResolver(dir));
     const file = (name: string): string => join(dir, 'src', 'pages', name);
     expect(table!.routes.map((route) => [route.path, route.component && resolve(route.component)])).toEqual([
-      ['/', file('home.ts')],
-      ['/about', file('about.ts')],
-      ['/users/:id', file('home.ts')],
+      ['/', file('Home.ts')],
+      ['/about', file('About.ts')],
+      ['/users/:id', file('Home.ts')],
       // A redirect
       ['/old', null],
-      ['/team', file('team.ts')],
+      ['/team', file('Team.ts')],
       // A component given itself, and a file that is not there
       ['/gone', null],
       ['/lost', null],
@@ -134,10 +134,10 @@ describe('static values', () => {
     expect(
       routePages('<head></head>', table!).map((page) => [page.file, page.component && resolve(page.component)]),
     ).toEqual([
-      ['index.html', file('home.ts')],
-      ['about/index.html', file('about.ts')],
+      ['index.html', file('Home.ts')],
+      ['about/index.html', file('About.ts')],
       ['old/index.html', null],
-      ['team/index.html', file('team.ts')],
+      ['team/index.html', file('Team.ts')],
       ['gone/index.html', null],
       ['lost/index.html', null],
     ]);

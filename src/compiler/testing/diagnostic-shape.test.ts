@@ -691,7 +691,7 @@ const located: Diagnostic[] = [];
 /** A fixture that did not report under its code, as `code: what it did instead` */
 const missed: string[] = [];
 
-const FILE = join(process.cwd(), 'src', 'pages', 'home.ts');
+const FILE = join(process.cwd(), 'src', 'pages', 'Home.ts');
 
 /** A type check that read the file and has no kind for anything in it: a rule then decides from syntax */
 const NO_KINDS: CalleeKinds = {
@@ -718,7 +718,7 @@ const quietly = async <T>(run: () => T | Promise<T>): Promise<T> => {
 let compiled = 0;
 const compile = (source: string, types?: CalleeKinds): Promise<Diagnostic[]> =>
   quietly(() => {
-    const file = join(process.cwd(), 'src', 'pages', `shape-${compiled++}.ts`);
+    const file = join(process.cwd(), 'src', 'pages', `Shape${compiled++}.ts`);
     try {
       transformDefineComponentSource(source, file, { components: new Map(), fragments: new Map() }, { types });
       return [];
@@ -1205,18 +1205,18 @@ describe('a diagnostic as it is printed', () => {
 
   test('where and what is wrong on the first line, then the fix, then the docs', () => {
     expect(formatDiagnostic(diagnostic).split('\n')).toEqual([
-      'src/pages/home.ts:12:9 - error THANE403: What is wrong.',
+      'src/pages/Home.ts:12:9 - error THANE403: What is wrong.',
       '  fix: What to write instead.',
       `  docs: ${DOCS}`,
     ]);
     expect(formatDiagnostic({ ...diagnostic, severity: 'warning' })).toStartWith(
-      'src/pages/home.ts:12:9 - warning THANE403: What is wrong.\n',
+      'src/pages/Home.ts:12:9 - warning THANE403: What is wrong.\n',
     );
   });
 
   test('a file alone when there is no line, and nothing before the severity when there is no file', () => {
     expect(formatDiagnostic({ ...diagnostic, location: { ...at, line: 0, column: 0 } })).toStartWith(
-      'src/pages/home.ts - error THANE403: What is wrong.\n',
+      'src/pages/Home.ts - error THANE403: What is wrong.\n',
     );
     expect(formatDiagnostic({ ...diagnostic, location: undefined })).toStartWith('error THANE403: What is wrong.\n');
   });

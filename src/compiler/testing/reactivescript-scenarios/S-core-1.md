@@ -30,7 +30,7 @@ src/main.ts:8:5 - error THANE419: `double` is a computed and cannot be written.
 
 A signal is written as a statement of the component's body. A setup is a function that runs once, from top to bottom. The write is an ordinary statement, and the view starts at `1`.
 
-Port: `e2e/scenarios-app/ports/core-1-2.ts`
+Port: `e2e/scenarios-app/ports/Core1V2.ts`
 
 ## 3. C-1: refused (THANE431)
 

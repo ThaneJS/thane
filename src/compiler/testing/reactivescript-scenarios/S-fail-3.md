@@ -8,7 +8,7 @@ An async value is shown, and nothing shows that it failed. Thane has no place th
 
 ```ts
 import { computed, defineComponent, html, signal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const raw = signal('ok');

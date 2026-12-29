@@ -168,7 +168,7 @@ test.describe('how the app takes a prerendered page over', () => {
   test('a lazy page: the shell is the app’s at once, and the page’s content stays until the page has loaded', async ({
     page,
   }) => {
-    const release = await hold(page, /\/about-[^/]*\.js$/);
+    const release = await hold(page, /\/About-[^/]*\.js$/);
     await open(page, '/about');
     // The app has started: its shell is in the document and takes a click, around the content the page came with
     await expect(page.locator('.pr-shell-mounted')).toHaveText('true');
@@ -212,7 +212,7 @@ test.describe('how the app takes a prerendered page over', () => {
 
   test('a link clicked while the first page loads shows the page it leads to', async ({ page }) => {
     await page.route('**/api/tip', (route) => route.fulfill({ json: 'Be kind' }));
-    const release = await hold(page, /\/about-[^/]*\.js$/);
+    const release = await hold(page, /\/About-[^/]*\.js$/);
     await open(page, '/about');
     await expect(page.locator('.pr-shell-mounted')).toHaveText('true');
     await page.locator('.pr-to-home').click();
@@ -245,7 +245,7 @@ test.describe('how the app takes a prerendered page over', () => {
     await expect(page.locator('.pr-end')).toBeInViewport();
 
     // The first page is lazy here: its content, written by the build, is on screen while its script is on its way
-    const release = await hold(page, /\/about-[^/]*\.js$/);
+    const release = await hold(page, /\/About-[^/]*\.js$/);
     await open(page, '/about#more');
     await expect(page.locator('.pr-shell-mounted')).toHaveText('true');
     await expect(page.locator('.pr-more')).toBeInViewport();
@@ -340,7 +340,7 @@ test.describe('how the app takes a prerendered page over', () => {
   });
 
   test('an app taken out before its first page has loaded leaves nothing of the page behind', async ({ page }) => {
-    const release = await hold(page, /\/later-[^/]*\.js$/);
+    const release = await hold(page, /\/Later-[^/]*\.js$/);
     await open(page, ROUTES + '/later');
     await expect(page.locator('.pa-later-title')).toHaveText('Later');
     await expect.poll(() => page.evaluate(() => 'paApp' in window)).toBe(true);

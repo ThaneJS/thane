@@ -8,7 +8,7 @@ An async value is shown in content given to a child, and nothing shows that it f
 
 ```ts
 import { computed, defineComponent, html, signal, type Fragment } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 class Missing extends Error {}
 
@@ -35,7 +35,7 @@ An async value is given to a child as a prop, and nothing shows that it failed. 
 
 ```ts
 import { computed, defineComponent, html, signal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 class Missing extends Error {}
 
@@ -62,13 +62,13 @@ src/main.ts:7:7 - error THANE420: `value` is shown in a template, and nothing sh
 
 A child shows one class of error of the async value it is given. THANE420 asks that a failure is shown somewhere, and a `failed` template is enough for it. This one tests the class of the error, so a failure of another class shows nothing: the place stays empty and nothing is reported.
 
-Port: `e2e/scenarios-app/ports/fail-2-3.ts`
+Port: `e2e/scenarios-app/ports/Fail2V3.ts`
 
 ## 4. UNCAUGHT_ACTION_FAILURE: correct
 
 A child's handler reads a prop that an async value fills. A read does not throw. The child is in the branch that `when()` shows once the value has loaded, where its prop is a `string`. When a later load fails, the `failed` template takes the place of the branch and of the child.
 
-Port: `e2e/scenarios-app/ports/fail-2-4.ts`
+Port: `e2e/scenarios-app/ports/Fail2V4.ts`
 
 ## 5. UNCAUGHT_ACTION_FAILURE: refused (THANE421)
 
@@ -76,7 +76,7 @@ An action catches one class of error and throws the others again, and nothing sh
 
 ```ts
 import { action, defineComponent, html, signal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 class Missing extends Error {}
 

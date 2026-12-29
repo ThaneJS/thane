@@ -8,7 +8,7 @@ An action reads a signal, awaits, and writes the signal from what it read. A wri
 
 ```ts
 import { action, defineComponent, html, signal, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const text = signal('');
@@ -33,7 +33,7 @@ The same over a list, with a first write before the `await`. The write before th
 
 ```ts
 import { action, defineComponent, html, signal, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const items = signal<string[]>([]);
@@ -59,7 +59,7 @@ The same through a field of what was read. A field of the value read before the 
 
 ```ts
 import { action, defineComponent, html, signal, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const detail = signal({ id: 1, title: 'a' });

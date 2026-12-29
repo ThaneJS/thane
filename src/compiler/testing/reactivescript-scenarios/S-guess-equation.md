@@ -28,7 +28,7 @@ A child's action puts an optimistic value over a prop. The prop is text, and onl
 
 ```ts
 import { action, defineComponent, html, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 const Title = defineComponent<{ title: string }>(({ props }) => {
   const rename = action(async (t: string) => {
@@ -55,7 +55,7 @@ An action makes an optimistic value from the value on screen, while a new value 
 
 ```ts
 import { action, computed, defineComponent, html, signal, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const id = signal(1);

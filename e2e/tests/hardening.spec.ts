@@ -37,7 +37,7 @@ const mountProbe = async (page: Page, id: string): Promise<Probe> => {
   return probe;
 };
 
-/** Live subscribers of a store signal from e2e/hardening-app/shared/store.ts (non-null subscriber slots). */
+/** Live subscribers of a store signal from e2e/hardening-app/stores/Ticks.ts (non-null subscriber slots). */
 const liveSubscribers = (page: Page, name: 'destroyRowsTick' | 'hiddenRowsTick'): Promise<number> =>
   page.evaluate((signalName) => {
     const slots = (window as any).__probe.store[signalName]._s;
@@ -1422,7 +1422,7 @@ test.describe('rows whose items are signals, bound in the row itself', () => {
 type NestedMid = { id: number; name: string; on: boolean; leaves: { id: number; n: string }[] };
 type NestedTop = { id: number; title: string; mids: NestedMid[] };
 
-/** The nestedLists probe's starting data (e2e/hardening-app/probes/nested-lists.ts), changed by `edit`. */
+/** The nestedLists probe's starting data (e2e/hardening-app/probes/NestedLists.ts), changed by `edit`. */
 const nestedTops = (edit: (tops: NestedTop[]) => void = () => {}): NestedTop[] => {
   const tops: NestedTop[] = [
     {

@@ -6,7 +6,7 @@ The programs that ReactiveScript's scenario [S-await-1](https://github.com/solid
 
 An action awaits inside the expression that it writes. ReactiveScript lets a run wait only at a statement. In Thane the write is made when the `await` has answered, with the answer: the view shows `got r1`.
 
-Port: `e2e/scenarios-app/ports/await-1-1.ts`
+Port: `e2e/scenarios-app/ports/Await1V1.ts`
 
 ## 2. UNCAUGHT_ACTION_FAILURE: refused (THANE421)
 
@@ -14,7 +14,7 @@ An action catches one class of error and lets the others out, and nothing shows 
 
 ```ts
 import { action, defineComponent, html, signal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 class Declined extends Error {}
 

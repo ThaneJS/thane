@@ -34,7 +34,7 @@ const mountProbe = async (page: Page, id: string): Promise<Probe> => {
 
 type StoreSignal = 'price' | 'currency' | 'user' | 'count' | 'flag' | 'a' | 'b';
 
-/** Writes a signal of e2e/findings-app/shared/store.ts, then lets a frame pass. */
+/** Writes a signal of e2e/findings-app/stores/Prices.ts, then lets a frame pass. */
 const setStore = (page: Page, name: StoreSignal, value: unknown): Promise<void> =>
   page.evaluate(
     ([signalName, next]) => {

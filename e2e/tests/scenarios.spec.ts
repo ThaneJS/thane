@@ -54,12 +54,12 @@ const answer = (page: Page, kind: 'resolve' | 'reject', key: string, value: unkn
 const logged = (page: Page): Promise<string[]> => page.evaluate(() => [...(window as any).__scenario.logged]);
 
 test('S-core-1.2 W-2: a write in the setup is there when the view is made', async ({ page }) => {
-  await mount(page, 'core-1-2');
+  await mount(page, 'Core1V2');
   await expect(app(page)).toHaveText('1');
 });
 
 test('S-check-1.11 IO_IN_FN: a function the view calls logs once for each value', async ({ page }) => {
-  await mount(page, 'check-1-11');
+  await mount(page, 'Check1V11');
   expect(await logged(page)).toEqual(['1']);
   await page.click('p');
   await expect(app(page)).toHaveText('2');
@@ -69,14 +69,14 @@ test('S-check-1.11 IO_IN_FN: a function the view calls logs once for each value'
 test('S-check-1.12 REACTIVE_WRITE_IN_OWNED_SCOPE: a function made in the setup writes when it is called', async ({
   page,
 }) => {
-  await mount(page, 'check-1-12');
+  await mount(page, 'Check1V12');
   await expect(app(page)).toHaveText('1');
   await page.click('p');
   await expect(app(page)).toHaveText('0');
 });
 
 test('S-check-2.1 EFFECT_WRITES_OWN_SOURCE: an effect that clamps the signal it reads', async ({ page }) => {
-  const opened = await mount(page, 'check-2-1');
+  const opened = await mount(page, 'Check2V1');
   await page.click('p');
   await expect(app(page)).toHaveText('6');
   await page.click('p');
@@ -85,7 +85,7 @@ test('S-check-2.1 EFFECT_WRITES_OWN_SOURCE: an effect that clamps the signal it 
 });
 
 test('S-check-2.2 EFFECT_WRITES_OWN_SOURCE: an effect that writes a signal its computed reads', async ({ page }) => {
-  const opened = await mount(page, 'check-2-2');
+  const opened = await mount(page, 'Check2V2');
   await expect(app(page)).toHaveText('1');
   await page.click('p');
   await expect(app(page)).toHaveText('none');
@@ -93,14 +93,14 @@ test('S-check-2.2 EFFECT_WRITES_OWN_SOURCE: an effect that writes a signal its c
 });
 
 test('S-infer-5.1 STALE_OWN_READ: a handler reads the signal it has just written', async ({ page }) => {
-  await mount(page, 'infer-5-1');
+  await mount(page, 'Infer5V1');
   await expect(app(page)).toHaveText('0 0');
   await page.click('button');
   await expect(app(page)).toHaveText('1 1');
 });
 
 test('S-infer-5.2 STALE_OWN_READ: after its await, an action reads what it wrote before it', async ({ page }) => {
-  await mount(page, 'infer-5-2');
+  await mount(page, 'Infer5V2');
   await page.click('button');
   await expect(app(page)).toHaveText('1 busy');
   await page.click('button');
@@ -113,14 +113,14 @@ test('S-infer-5.2 STALE_OWN_READ: after its await, an action reads what it wrote
 });
 
 test('S-infer-5.3 STALE_OWN_READ: a handler reads a field of the object it has just written', async ({ page }) => {
-  await mount(page, 'infer-5-3');
+  await mount(page, 'Infer5V3');
   await page.click('button');
   await expect(app(page)).toHaveText('Ann');
   expect(await logged(page)).toEqual(['Ann']);
 });
 
 test('S-infer-8.1 STALE_NEXT_READ: two clicks before an answer make two ids', async ({ page }) => {
-  await mount(page, 'infer-8-1');
+  await mount(page, 'Infer8V1');
   await answer(page, 'resolve', 'cards', 'a');
   await expect(app(page)).toHaveText('0:a');
   await page.click('button');
@@ -130,7 +130,7 @@ test('S-infer-8.1 STALE_NEXT_READ: two clicks before an answer make two ids', as
 });
 
 test('S-infer-8.2 STALE_NEXT_READ: an action called again while it waits adds one again', async ({ page }) => {
-  await mount(page, 'infer-8-2');
+  await mount(page, 'Infer8V2');
   await page.click('button');
   await expect(app(page)).toHaveText('2');
   await page.click('button');
@@ -138,7 +138,7 @@ test('S-infer-8.2 STALE_NEXT_READ: an action called again while it waits adds on
 });
 
 test('S-infer-8.3 STALE_NEXT_READ: a plain read beside a write of the counter', async ({ page }) => {
-  await mount(page, 'infer-8-3');
+  await mount(page, 'Infer8V3');
   await page.click('button');
   await page.click('button');
   await expect(app(page)).toHaveText('2:');
@@ -148,7 +148,7 @@ test('S-infer-8.3 STALE_NEXT_READ: a plain read beside a write of the counter', 
 });
 
 test('S-await-1.1 AWAIT_IN_EXPRESSION: an await inside the expression an action writes', async ({ page }) => {
-  const opened = await mount(page, 'await-1-1');
+  const opened = await mount(page, 'Await1V1');
   await page.click('button');
   await answer(page, 'resolve', 'checkout', 'r1');
   await expect(page.locator('p')).toHaveText('got r1');
@@ -160,7 +160,7 @@ test('S-await-1.1 AWAIT_IN_EXPRESSION: an await inside the expression an action 
 });
 
 test('S-fail-1.1 UNHANDLED_FAILURE: a place for each of two error classes, and none for a third', async ({ page }) => {
-  await mount(page, 'fail-1-1');
+  await mount(page, 'Fail1V1');
   await expect(app(page)).toHaveText('#1');
   await answer(page, 'reject', 'u:1', 'offline');
   // The failed template tests the error's class, and shows nothing for this one
@@ -169,7 +169,7 @@ test('S-fail-1.1 UNHANDLED_FAILURE: a place for each of two error classes, and n
 });
 
 test('S-fail-1.2 UNHANDLED_FAILURE: a place for one error class of three', async ({ page }) => {
-  await mount(page, 'fail-1-2');
+  await mount(page, 'Fail1V2');
   // No user: the computed throws its NotFound, which the failed template has no place for
   await answer(page, 'resolve', 'u:1', null);
   test.fail();
@@ -177,7 +177,7 @@ test('S-fail-1.2 UNHANDLED_FAILURE: a place for one error class of three', async
 });
 
 test('S-fail-2.3 UNHANDLED_FAILURE: a child that shows one error class of the value it is given', async ({ page }) => {
-  await mount(page, 'fail-2-3');
+  await mount(page, 'Fail2V3');
   await answer(page, 'reject', 'v:a', 'offline');
   test.fail();
   expect(await frame(page)).not.toBe('');
@@ -186,7 +186,7 @@ test('S-fail-2.3 UNHANDLED_FAILURE: a child that shows one error class of the va
 test('S-fail-2.4 UNCAUGHT_ACTION_FAILURE: a handler of a child reads a prop that a loaded value fills', async ({
   page,
 }) => {
-  const opened = await mount(page, 'fail-2-4');
+  const opened = await mount(page, 'Fail2V4');
   await answer(page, 'resolve', 'v:a', 'A');
   await page.click('button');
   expect(await logged(page)).toEqual(['A']);
@@ -199,7 +199,7 @@ test('S-fail-2.4 UNCAUGHT_ACTION_FAILURE: a handler of a child reads a prop that
 });
 
 test('S-store-3.1 UNSTABLE_LIST_IDENTITY: rows without a key keep their elements', async ({ page }) => {
-  await mount(page, 'store-3-1');
+  await mount(page, 'Store3V1');
   await expect(app(page)).toHaveText('a!b!');
   await page.evaluate(() => void ((document.querySelector('p') as any).__first = true));
   await page.click('div');
@@ -208,7 +208,7 @@ test('S-store-3.1 UNSTABLE_LIST_IDENTITY: rows without a key keep their elements
 });
 
 test('S-surface-1.1 IO-2: a computed that logs runs once for each value', async ({ page }) => {
-  await mount(page, 'surface-1-1');
+  await mount(page, 'Surface1V1');
   expect(await logged(page)).toEqual(['1']);
   await page.click('p');
   await expect(app(page)).toHaveText('2');
@@ -216,7 +216,7 @@ test('S-surface-1.1 IO-2: a computed that logs runs once for each value', async 
 });
 
 test('S-region-6.2 E-9: a function that makes a signal, called in the view', async ({ page }) => {
-  await mount(page, 'region-6-2');
+  await mount(page, 'Region6V2');
   await expect(app(page)).toHaveText('1');
   await page.click('p');
   await expect(app(page)).toHaveText('2');

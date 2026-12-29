@@ -1,0 +1,12 @@
+import { defineComponent, signal, html } from 'thane';
+import { DestroyTracker } from './DestroyTracker';
+
+/**
+ * Grandchild component that itself contains a DestroyTracker.
+ * Tests recursive destroy: parent → child → grandchild chain.
+ */
+export const DestroyGrandchild = defineComponent(
+  () => html`
+    <div data-testid="destroy-grandchild-root"> ${DestroyTracker({ trackerId: 'grandchild-tracker' })} </div>
+  `,
+);

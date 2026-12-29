@@ -1,0 +1,16 @@
+import { defineComponent, html } from 'thane';
+import { countCall } from '../services/Expose.js';
+
+/**
+ * A child component that counts its `onMount` and `onDestroy` calls per label in
+ * `window.__counts.countingKidMount` / `window.__counts.countingKidDestroy` (children inside directives).
+ */
+export const HardeningCountingKid = defineComponent<{ label: string }>(({ props }) => ({
+  template: html`<em class="ckid">${props.label}</em>`,
+  onMount: () => {
+    countCall('countingKidMount', props.label);
+  },
+  onDestroy: () => {
+    countCall('countingKidDestroy', props.label);
+  },
+}));

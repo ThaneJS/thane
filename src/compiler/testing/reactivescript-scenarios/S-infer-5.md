@@ -6,16 +6,16 @@ The programs that ReactiveScript's scenario [S-infer-5](https://github.com/solid
 
 A handler reads a signal that it has just written. No write is held in Thane: it is there for the next read. The view shows `1 1`.
 
-Port: `e2e/scenarios-app/ports/infer-5-1.ts`
+Port: `e2e/scenarios-app/ports/Infer5V1.ts`
 
 ## 2. STALE_OWN_READ: correct
 
 An action compares, after its `await`, a signal that it wrote before it. No write is held in Thane: it is there for the next read. The read after the `await` is the value then: the save that was started last clears `busy`, and an earlier one does not.
 
-Port: `e2e/scenarios-app/ports/infer-5-2.ts`
+Port: `e2e/scenarios-app/ports/Infer5V2.ts`
 
 ## 3. STALE_OWN_READ: correct
 
 A handler reads a field of an object that it has just written. No write is held in Thane: it is there for the next read. The handler logs `Ann`.
 
-Port: `e2e/scenarios-app/ports/infer-5-3.ts`
+Port: `e2e/scenarios-app/ports/Infer5V3.ts`

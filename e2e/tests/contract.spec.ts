@@ -928,7 +928,7 @@ test('mixed-content rows react to a component signal after add, clear and reset'
 test('CSS file import: external .css styles are applied to the component', async ({ page }) => {
   await gotoApp({ page });
 
-  // CssImportChild imports its styles from css-import-child.css
+  // CssImportChild imports its styles from CssImportChild.css
   // :host .css-import-text { color: rgb(128, 0, 128); }
   await expect(page.getByTestId('css-import-text')).toHaveCSS('color', 'rgb(128, 0, 128)');
   await expect(page.getByTestId('css-import-text')).toHaveText('css-file-styled');

@@ -1,0 +1,20 @@
+import { defineComponent, signal, html, repeat } from 'thane';
+import { expose } from '../services/Expose.js';
+
+// Double quotes inside an attribute expression, in rows and at component level: the row analysis
+// wrote such a binding back as a quoted value, where the expression's own quotes ended it.
+export const HardeningQuotesInAttrs = defineComponent(() => {
+  const items = signal([
+    { id: 1, on: true, label: 'A' },
+    { id: 2, on: false, label: 'B' },
+  ]);
+  const sel = signal(1);
+  const flag = signal(true);
+  expose('quotesInAttrs', { items, sel, flag });
+  // The double quotes are what the probe is about: Prettier would turn them into single quotes
+  // prettier-ignore
+  return html`<div>
+      <p class="quotes-top" title=${flag() ? "one" : "two"}>top</p>
+      <ul>${repeat(items(), (it) => html`<li class=${sel() === it.id ? "on" : ""} title=${it.on ? "yes" : "no"} data-x="${it.label + "!"}">${it.label}</li>`, { key: "id" })}</ul>
+    </div>`;
+});

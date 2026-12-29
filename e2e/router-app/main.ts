@@ -1,6 +1,6 @@
 import { mount } from 'thane';
 import { markActiveLinks, navigate, viewTransition } from 'thane/router';
-import { RouterShell } from './shell.js';
+import { RouterShell } from './components/Shell.js';
 import Routes from './routes.js';
 
 markActiveLinks();

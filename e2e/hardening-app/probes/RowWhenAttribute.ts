@@ -1,0 +1,47 @@
+import { defineComponent, signal, html, when, repeat } from 'thane';
+import { expose } from '../services/Expose.js';
+
+type Row = { id: number; on: boolean; label: string };
+
+// Attribute bindings inside a when() inside a repeat() row. Three rows, the second
+// starts hidden; showing it must bind the second row's elements, not the first row's.
+export const HardeningRowWhenAttribute = defineComponent(() => {
+  const rows = signal<Row[]>([
+    { id: 1, on: true, label: 'one' },
+    { id: 2, on: false, label: 'two' },
+    { id: 3, on: true, label: 'three' },
+  ]);
+  const tag = signal('t0');
+  const toggle = (id: number) => rows(rows().map((r) => (r.id === id ? { ...r, on: !r.on } : r)));
+  expose('rowWhenAttribute', { rows, tag, toggle });
+  // prettier-ignore
+  return html`<div>
+      <ul class="when-attr-a-list">
+        ${repeat(
+          rows(),
+          (r) => html`<li class="when-attr-a-row">${when(r.on, html`<b class="when-attr-a" title=${r.label}>A</b>`)}</li>`, { key: "id" },
+        )}
+      </ul>
+      <ul class="when-attr-b-list">
+        ${repeat(
+          rows(),
+          (r) => html`<li class="when-attr-b-row">${when(r.on, html`<div><b class="when-attr-b" title=${r.label}>B</b></div>`)}</li>`, { key: "id" },
+        )}
+      </ul>
+      <ul class="when-attr-c-list">
+        ${repeat(
+          rows(),
+          (r) => html`<li class="when-attr-c-row">${when(r.on, html`<div><b class="when-attr-c" data-tag=${tag()}>C</b></div>`)}</li>`, { key: "id" },
+        )}
+      </ul>
+      <ul class="when-attr-d-list">
+        ${repeat(
+          rows(),
+          (r) =>
+            html`<li class="when-attr-d-row">
+              ${when(r.on, html`<b class="when-attr-d" title=${r.label}>D</b>`, html`<i class="when-attr-d-off">off</i>`)}
+            </li>`, { key: "id" },
+        )}
+      </ul>
+    </div>`;
+});

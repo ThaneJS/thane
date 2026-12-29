@@ -340,7 +340,7 @@ export const benchmarks: Benchmark[] = [
 
 const WHEN_TEXT = (n: number) => `${ROW(n)}>td:nth-of-type(2)>span`;
 const INNER_ITEM = (n: number, k: number) => `${ROW(n)}>td:nth-of-type(3)>div>span:nth-of-type(${k})`;
-/** Text of the first inner item after `g` "replace inner lists" clicks (see bench/app-nested/nested.ts). */
+/** Text of the first inner item after `g` "replace inner lists" clicks (see bench/app-nested/components/Nested.ts). */
 const GENERATION = (g: number) => `[g${g}] c0`;
 
 export const nestedBenchmarks: Benchmark[] = [

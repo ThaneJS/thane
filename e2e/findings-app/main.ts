@@ -7,29 +7,29 @@
  * is still open is marked there as an expected failure.
  */
 import { mount, type Component } from 'thane';
-import { Finding1 } from './probes/finding-1.js';
-import { Finding2Local } from './probes/finding-2-local.js';
-import { Finding2Store } from './probes/finding-2-store.js';
-import { Finding3Multiply } from './probes/finding-3-multiply.js';
-import { Finding3Ternary } from './probes/finding-3-ternary.js';
-import { Finding4 } from './probes/finding-4.js';
-import { Finding5 } from './probes/finding-5.js';
-import { Finding6 } from './probes/finding-6.js';
-import { Finding7 } from './probes/finding-7.js';
-import { Finding9 } from './probes/finding-9.js';
-import { Finding10 } from './probes/finding-10.js';
-import { FindingsListOfFunction } from './probes/list-of-function.js';
-import { FindingsListFillsInPlace } from './probes/list-fills-in-place.js';
-import { FindingsBranchOfLoad } from './probes/branch-of-load.js';
-import { FindingsKeyedList } from './probes/keyed-list.js';
-import { AsyncComputedProbe } from './probes/async-computed.js';
-import { WhenStates } from './probes/when-states.js';
-import { ActionsProbe } from './probes/actions.js';
-import { FailureShownLate } from './probes/failure-shown-late.js';
-import { FindingsRowMounts } from './probes/row-mounts.js';
-import { FindingsClassNamedLikeComponent } from './probes/class-named-like-component.js';
-import { FindingsComponentRowElement, FindingsNamedLikeElements } from './probes/named-like-elements.js';
-import { FindingsOptionalFunctionProp } from './probes/optional-function-prop.js';
+import { Finding1 } from './probes/Finding1.js';
+import { Finding2Local } from './probes/Finding2Local.js';
+import { Finding2Store } from './probes/Finding2Store.js';
+import { Finding3Multiply } from './probes/Finding3Multiply.js';
+import { Finding3Ternary } from './probes/Finding3Ternary.js';
+import { Finding4 } from './probes/Finding4.js';
+import { Finding5 } from './probes/Finding5.js';
+import { Finding6 } from './probes/Finding6.js';
+import { Finding7 } from './probes/Finding7.js';
+import { Finding9 } from './probes/Finding9.js';
+import { Finding10 } from './probes/Finding10.js';
+import { FindingsListOfFunction } from './probes/ListOfFunction.js';
+import { FindingsListFillsInPlace } from './probes/ListFillsInPlace.js';
+import { FindingsBranchOfLoad } from './probes/BranchOfLoad.js';
+import { FindingsKeyedList } from './probes/KeyedList.js';
+import { AsyncComputedProbe } from './probes/AsyncComputed.js';
+import { WhenStates } from './probes/WhenStates.js';
+import { ActionsProbe } from './probes/Actions.js';
+import { FailureShownLate } from './probes/FailureShownLate.js';
+import { FindingsRowMounts } from './probes/RowMounts.js';
+import { FindingsClassNamedLikeComponent } from './probes/ClassNamedLikeComponent.js';
+import { FindingsComponentRowElement, FindingsNamedLikeElements } from './probes/NamedLikeElements.js';
+import { FindingsOptionalFunctionProp } from './probes/OptionalFunctionProp.js';
 
 const probes: Record<string, Component<any>> = {
   finding1: Finding1,

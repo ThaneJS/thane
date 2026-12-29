@@ -27,40 +27,40 @@ const TSCONFIG = '{ "compilerOptions": { "strict": true } }';
 
 const FILES: Record<string, string> = {
   'tsconfig.json': TSCONFIG,
-  'src/pages/home.ts': page('HomePage'),
-  'src/pages/about.ts': `import { defineComponent } from 'thane';\nexport const AboutPage = defineComponent(() => ({ template: html\`<p>a</p>\` }));\n`,
-  'src/pages/multi.ts': page('FirstPage', 'SecondPage'),
-  'src/pages/lazy.ts': page('LazyPage'),
-  'src/pages/user.ts': page('UserPage'),
+  'src/pages/Home.ts': page('HomePage'),
+  'src/pages/About.ts': `import { defineComponent } from 'thane';\nexport const AboutPage = defineComponent(() => ({ template: html\`<p>a</p>\` }));\n`,
+  'src/pages/Multi.ts': page('FirstPage', 'SecondPage'),
+  'src/pages/Lazy.ts': page('LazyPage'),
+  'src/pages/User.ts': page('UserPage'),
   'src/pages/folder/index.ts': page('FolderPage'),
   'src/routes.ts': `
 import { defineRoutes } from 'thane/router';
-import { HomePage as Home } from './pages/home.js';
-import Multi from './pages/multi.js';
+import { HomePage as Home } from './pages/Home.js';
+import Multi from './pages/Multi.js';
 import { External } from 'some-package';
 
 const extra = {};
 
 export const Routes = defineRoutes({
   '/': { component: Home },
-  '/about': { component: () => import('./pages/about.js').then((m) => m.AboutPage) },
+  '/about': { component: () => import('./pages/About.js').then((m) => m.AboutPage) },
   '/multi': { component: Multi },
   '/lazy': { component: () => import('./pages/lazy').then((m) => m.LazyPage) },
   '/folder': { component: () => import('./pages/folder').then((m) => m.FolderPage) },
-  '/users/:id': { component: () => import('./pages/user.js').then((m) => m.UserPage), meta: { title: 'User' } },
+  '/users/:id': { component: () => import('./pages/User.js').then((m) => m.UserPage), meta: { title: 'User' } },
   '/ext': { component: External },
-  '/missing': { component: () => import('./pages/nope.js').then((m) => m.Nope) },
+  '/missing': { component: () => import('./pages/Nope.js').then((m) => m.Nope) },
   "/it's": { component: Home },
   ...extra,
-  notFound: { component: () => import('./pages/home.js').then((m) => m.HomePage) },
+  notFound: { component: () => import('./pages/Home.js').then((m) => m.HomePage) },
 });
 `,
   // Two tables in one file: their paths share one union
   'src/other-routes.ts': `
 import { defineRoutes } from 'thane/router';
-import { UserPage } from './pages/user.js';
-export const A = defineRoutes({ '/a1': { component: UserPage }, '/a2': { component: () => import('./pages/multi.js').then((m) => m.FirstPage) } });
-export const B = defineRoutes({ '/b1': { component: () => import('./pages/lazy.js').then((m) => m.LazyPage) }, '/b2': {} });
+import { UserPage } from './pages/User.js';
+export const A = defineRoutes({ '/a1': { component: UserPage }, '/a2': { component: () => import('./pages/Multi.js').then((m) => m.FirstPage) } });
+export const B = defineRoutes({ '/b1': { component: () => import('./pages/Lazy.js').then((m) => m.LazyPage) }, '/b2': {} });
 `,
   // Mentions defineRoutes and has no table: no file
   'src/indirect.ts': `import { defineRoutes } from 'thane/router';\nexport const make = defineRoutes;\n`,

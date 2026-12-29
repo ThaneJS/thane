@@ -1,0 +1,9 @@
+import { defineComponent, signal, html, repeat } from 'thane';
+import { expose } from '../services/Expose.js';
+
+// A repeat() whose container is the component root (the rows sit directly in the host).
+export const HardeningRootList = defineComponent(() => {
+  const items = signal(['r1', 'r2']);
+  expose('rootList', { items });
+  return html`${repeat(items(), (it) => html`<p class="root-list-row">${it}</p>`)}`;
+});

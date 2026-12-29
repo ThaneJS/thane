@@ -455,7 +455,7 @@ test.describe('9. Query Changes', () => {
 test.describe('A First Visit to a Section', () => {
   test('ends at the section, also when its page arrives after the document has loaded', async ({ page }) => {
     // The browser looks for the section while the document loads, and this page is not there yet
-    await page.route(/\/about-[^/]*\.js$/, async (route: any) => {
+    await page.route(/\/About-[^/]*\.js$/, async (route: any) => {
       await new Promise((resolve) => setTimeout(resolve, 700));
       await route.continue();
     });
@@ -532,7 +532,7 @@ test.describe('10. Route Swap', () => {
     page.evaluate(() => (window as any).__frames);
 
   test('the current page stays on screen until a lazy page has loaded', async ({ page }) => {
-    await delayChunk(page, 'about', 500);
+    await delayChunk(page, 'About', 500);
     await goto(page, '/');
     await page.evaluate(() => window.scrollTo(0, 1200));
     await recordFrames(page);
@@ -567,7 +567,7 @@ test.describe('10. Route Swap', () => {
   });
 
   test('a navigation that is overtaken by a newer one never mounts', async ({ page }) => {
-    await delayChunk(page, 'about', 700);
+    await delayChunk(page, 'About', 700);
     await goto(page, '/');
 
     await page.getByTestId('nav-about').click();
@@ -584,7 +584,7 @@ test.describe('10. Route Swap', () => {
   });
 
   test('returning to the page on screen while another loads cancels the load and keeps the page', async ({ page }) => {
-    await delayChunk(page, 'about', 700);
+    await delayChunk(page, 'About', 700);
     await goto(page, '/');
     await page.getByTestId('home-increment').click();
     await expect(page.getByTestId('home-local-count')).toHaveText('1');
@@ -602,7 +602,7 @@ test.describe('10. Route Swap', () => {
   });
 
   test('scrolling while the next page loads does not become that page’s saved position', async ({ page }) => {
-    await delayChunk(page, 'about', 600);
+    await delayChunk(page, 'About', 600);
     await goto(page, '/');
 
     await page.evaluate(`window.navigate('/about')`);
@@ -621,7 +621,7 @@ test.describe('10. Route Swap', () => {
   test('a page whose chunk fails to load shows the error route, given the error, and the router stays usable', async ({
     page,
   }) => {
-    await page.route(/\/about-[^/]*\.js$/, (route: any) => route.abort());
+    await page.route(/\/About-[^/]*\.js$/, (route: any) => route.abort());
     await goto(page, '/');
 
     // The home page stays on screen until the load has failed, then the error route replaces it
@@ -761,7 +761,7 @@ test.describe('10b. What Shows Meanwhile', () => {
   }) => {
     let open!: () => void;
     const after = new Promise<void>((resolve) => (open = resolve));
-    await page.route(/\/about-[^/]*\.js$/, async (route: any) => {
+    await page.route(/\/About-[^/]*\.js$/, async (route: any) => {
       await after;
       await route.continue();
     });

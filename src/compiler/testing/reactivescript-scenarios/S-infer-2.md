@@ -8,7 +8,7 @@ A handler writes a signal, awaits a save, and writes the signal again. ReactiveS
 
 ```ts
 import { defineComponent, html, signal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const status = signal('');
@@ -33,7 +33,7 @@ The same, with the first write in a function that the handler calls. The write a
 
 ```ts
 import { defineComponent, html, signal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const saving = signal(false);

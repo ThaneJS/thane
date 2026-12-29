@@ -8,7 +8,7 @@ An action awaits a save that can fail, and nothing shows that it failed. What a 
 
 ```ts
 import { action, computed, defineComponent, html, signal, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const cart = computed(async (signal) => ask<number[]>('cart', signal));
@@ -39,7 +39,7 @@ An action catches a failure and throws another, and nothing shows it. What the a
 
 ```ts
 import { action, defineComponent, html, signal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 class Declined extends Error {}
 

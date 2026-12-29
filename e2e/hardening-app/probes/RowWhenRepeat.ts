@@ -1,0 +1,26 @@
+import { defineComponent, signal, html, when, repeat } from 'thane';
+import { expose } from '../services/Expose.js';
+
+// A repeat() inside a when() inside a repeat() row.
+export const HardeningRowWhenRepeat = defineComponent(() => {
+  const rows = signal([{ id: 1, tags: ['t1', 't2'] }]);
+  const show = signal(true);
+  expose('rowWhenRepeat', { show });
+  return html`<ul>
+    ${repeat(
+      rows(),
+      (r) =>
+        html`<li>
+          ${when(
+            show(),
+            html`<div class="when-list-wrap">
+              <ol>
+                ${repeat(r.tags, (t) => html`<li class="when-list-tag">${t}</li>`)}
+              </ol>
+            </div>`,
+          )}
+        </li>`,
+      { key: 'id' },
+    )}
+  </ul>`;
+});

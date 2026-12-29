@@ -6,13 +6,13 @@ The programs that ReactiveScript's scenario [S-check-2](https://github.com/solid
 
 An effect clamps the signal it reads. Its own write runs it once more, that run writes nothing, and the view ends at `10`.
 
-Port: `e2e/scenarios-app/ports/check-2-1.ts`
+Port: `e2e/scenarios-app/ports/Check2V1.ts`
 
 ## 2. EFFECT_WRITES_OWN_SOURCE: correct
 
 An effect writes a signal that a computed it reads is worked out from. Its own write runs it once more, that run writes nothing, and the selection is cleared once.
 
-Port: `e2e/scenarios-app/ports/check-2-2.ts`
+Port: `e2e/scenarios-app/ports/Check2V2.ts`
 
 ## 3. EFFECT_WRITES_OWN_SOURCE: refused (THANE435)
 

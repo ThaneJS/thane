@@ -9,46 +9,46 @@
  * a port that misbehaves is marked there as an expected failure.
  */
 import { mount, type Component } from 'thane';
-import { Await1V1 } from './ports/await-1-1.js';
-import { Check1V11 } from './ports/check-1-11.js';
-import { Check1V12 } from './ports/check-1-12.js';
-import { Check2V1 } from './ports/check-2-1.js';
-import { Check2V2 } from './ports/check-2-2.js';
-import { Core1V2 } from './ports/core-1-2.js';
-import { Fail1V1 } from './ports/fail-1-1.js';
-import { Fail1V2 } from './ports/fail-1-2.js';
-import { Fail2V3 } from './ports/fail-2-3.js';
-import { Fail2V4 } from './ports/fail-2-4.js';
-import { Infer5V1 } from './ports/infer-5-1.js';
-import { Infer5V2 } from './ports/infer-5-2.js';
-import { Infer5V3 } from './ports/infer-5-3.js';
-import { Infer8V1 } from './ports/infer-8-1.js';
-import { Infer8V2 } from './ports/infer-8-2.js';
-import { Infer8V3 } from './ports/infer-8-3.js';
-import { Region6V2 } from './ports/region-6-2.js';
-import { Store3V1 } from './ports/store-3-1.js';
-import { Surface1V1 } from './ports/surface-1-1.js';
+import { Await1V1 } from './ports/Await1V1.js';
+import { Check1V11 } from './ports/Check1V11.js';
+import { Check1V12 } from './ports/Check1V12.js';
+import { Check2V1 } from './ports/Check2V1.js';
+import { Check2V2 } from './ports/Check2V2.js';
+import { Core1V2 } from './ports/Core1V2.js';
+import { Fail1V1 } from './ports/Fail1V1.js';
+import { Fail1V2 } from './ports/Fail1V2.js';
+import { Fail2V3 } from './ports/Fail2V3.js';
+import { Fail2V4 } from './ports/Fail2V4.js';
+import { Infer5V1 } from './ports/Infer5V1.js';
+import { Infer5V2 } from './ports/Infer5V2.js';
+import { Infer5V3 } from './ports/Infer5V3.js';
+import { Infer8V1 } from './ports/Infer8V1.js';
+import { Infer8V2 } from './ports/Infer8V2.js';
+import { Infer8V3 } from './ports/Infer8V3.js';
+import { Region6V2 } from './ports/Region6V2.js';
+import { Store3V1 } from './ports/Store3V1.js';
+import { Surface1V1 } from './ports/Surface1V1.js';
 
 const ports: Record<string, Component<any>> = {
-  'await-1-1': Await1V1,
-  'check-1-11': Check1V11,
-  'check-1-12': Check1V12,
-  'check-2-1': Check2V1,
-  'check-2-2': Check2V2,
-  'core-1-2': Core1V2,
-  'fail-1-1': Fail1V1,
-  'fail-1-2': Fail1V2,
-  'fail-2-3': Fail2V3,
-  'fail-2-4': Fail2V4,
-  'infer-5-1': Infer5V1,
-  'infer-5-2': Infer5V2,
-  'infer-5-3': Infer5V3,
-  'infer-8-1': Infer8V1,
-  'infer-8-2': Infer8V2,
-  'infer-8-3': Infer8V3,
-  'region-6-2': Region6V2,
-  'store-3-1': Store3V1,
-  'surface-1-1': Surface1V1,
+  Await1V1: Await1V1,
+  Check1V11: Check1V11,
+  Check1V12: Check1V12,
+  Check2V1: Check2V1,
+  Check2V2: Check2V2,
+  Core1V2: Core1V2,
+  Fail1V1: Fail1V1,
+  Fail1V2: Fail1V2,
+  Fail2V3: Fail2V3,
+  Fail2V4: Fail2V4,
+  Infer5V1: Infer5V1,
+  Infer5V2: Infer5V2,
+  Infer5V3: Infer5V3,
+  Infer8V1: Infer8V1,
+  Infer8V2: Infer8V2,
+  Infer8V3: Infer8V3,
+  Region6V2: Region6V2,
+  Store3V1: Store3V1,
+  Surface1V1: Surface1V1,
 };
 
 const win = window as any;

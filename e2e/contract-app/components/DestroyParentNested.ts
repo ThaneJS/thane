@@ -1,0 +1,19 @@
+import { defineComponent, html } from 'thane';
+import { DestroyTracker } from './DestroyTracker';
+import { DestroyGrandchild } from './DestroyGrandchild';
+
+/**
+ * Parent that tests nested child destroy (3 levels deep):
+ *   DestroyParentNested → DestroyTracker (direct child)
+ *                       → DestroyGrandchild → DestroyTracker (grandchild)
+ *
+ * Destroying this parent should fire onDestroy for BOTH trackers.
+ */
+export const DestroyParentNested = defineComponent(
+  () => html`
+    <div data-testid="destroy-nested-root">
+      <span>Nested parent</span>
+      ${DestroyTracker({ trackerId: 'nested-direct' })} ${DestroyGrandchild()}
+    </div>
+  `,
+);

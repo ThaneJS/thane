@@ -195,7 +195,7 @@ export const displayPath = (file: string): string => {
  * A diagnostic as it is printed, in the layout `tsc` uses and tools read: where and what on the first line,
  * then what to write instead, then the page that documents the code.
  *
- *     src/pages/home.ts:12:9 - error THANE403: `header` holds an `html` template and is declared with `let`.
+ *     src/pages/Home.ts:12:9 - error THANE403: `header` holds an `html` template and is declared with `let`.
  *       fix: Declare it with `const`.
  *       docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane403
  */

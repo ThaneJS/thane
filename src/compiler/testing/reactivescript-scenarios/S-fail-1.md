@@ -6,13 +6,13 @@ The programs that ReactiveScript's scenario [S-fail-1](https://github.com/solidj
 
 A loaded value has a place for each of two classes of error, and none for a third. THANE420 asks that a failure is shown somewhere, and a `failed` template is enough for it. This one tests the class of the error, so a failure of another class shows nothing: the place stays empty and nothing is reported.
 
-Port: `e2e/scenarios-app/ports/fail-1-1.ts`
+Port: `e2e/scenarios-app/ports/Fail1V1.ts`
 
 ## 2. UNHANDLED_FAILURE: misbehaves
 
 A loaded value has a place for one class of error of three. THANE420 asks that a failure is shown somewhere, and a `failed` template is enough for it. This one tests the class of the error, so a failure of another class shows nothing: the place stays empty and nothing is reported.
 
-Port: `e2e/scenarios-app/ports/fail-1-2.ts`
+Port: `e2e/scenarios-app/ports/Fail1V2.ts`
 
 ## 3. CATCH_NOT_ON_AWAIT: no equivalent
 
@@ -24,7 +24,7 @@ A failure is tested against a class that nothing declares. The type check knows 
 
 ```ts
 import { computed, defineComponent, html, signal, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const id = signal(1);

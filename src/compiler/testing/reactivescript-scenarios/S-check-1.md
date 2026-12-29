@@ -37,7 +37,7 @@ An async value is declared with a type that leaves out that it may still be load
 
 ```ts
 import { computed, defineComponent, html, signal, when, type ReadonlySignal } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const id = signal(1);
@@ -102,13 +102,13 @@ src/main.ts:6:28 - error THANE418: `bump()` writes `n` inside the computed `x`, 
 
 A function that the view calls also logs. A binding runs when it is made and once for each change of what it read: the log has one line for each value.
 
-Port: `e2e/scenarios-app/ports/check-1-11.ts`
+Port: `e2e/scenarios-app/ports/Check1V11.ts`
 
 ## 12. REACTIVE_WRITE_IN_OWNED_SCOPE: correct
 
 A function made in the component's body writes a signal. This is how a handler is written in Thane. The setup is not followed, and the function writes when it is called.
 
-Port: `e2e/scenarios-app/ports/check-1-12.ts`
+Port: `e2e/scenarios-app/ports/Check1V12.ts`
 
 ## 13. ASYNC_STORE_SETTER: no equivalent
 
@@ -140,7 +140,7 @@ An effect makes an optimistic value. An optimistic value belongs to the action t
 
 ```ts
 import { computed, defineComponent, effect, html, signal, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const name = signal('Ann');

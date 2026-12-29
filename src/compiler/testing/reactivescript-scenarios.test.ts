@@ -78,7 +78,7 @@ const fixtures = readdirSync(FIXTURES)
   .sort()
   .map((file) => readFixture(file.slice(0, -3), readFileSync(join(FIXTURES, file), 'utf8')));
 const programs = fixtures.flatMap((fixture) => fixture.programs);
-const prelude = read(`${PORTS}/prelude.ts`);
+const prelude = read(`${PORTS}/Prelude.ts`);
 const spec = read(SPEC);
 
 /** The test of a program in the e2e spec, from its title to the next test; null when it has none */
@@ -108,7 +108,7 @@ describe('the fixtures of the ReactiveScript scenarios', () => {
   test('the ports that build are the files of the scenarios app, and each has its test there', () => {
     const named = programs.flatMap((program) => (program.file ? [program.file] : [])).sort();
     const files = readdirSync(join(root, PORTS))
-      .filter((file) => file !== 'prelude.ts')
+      .filter((file) => file !== 'Prelude.ts')
       .map((file) => `${PORTS}/${file}`)
       .sort();
     expect(named).toEqual(files);
@@ -117,7 +117,7 @@ describe('the fixtures of the ReactiveScript scenarios', () => {
     const problems: string[] = [];
     for (const program of programs.filter((program) => program.file)) {
       const port = program.file!.slice(PORTS.length + 1, -3);
-      if (!main.includes(`'${port}': `)) problems.push(`${program.id}: main.ts does not mount ${port}`);
+      if (!main.includes(`  ${port}: `)) problems.push(`${program.id}: main.ts does not mount ${port}`);
       const ran = specTest(program.id);
       if (ran === null) problems.push(`${program.id}: no test in ${SPEC}`);
       else if (!ran.includes(`'${port}'`)) problems.push(`${program.id}: its test does not open ${port}`);
@@ -141,13 +141,13 @@ describe('every port does what its fixture says', () => {
     if (program.outcome === 'refused') {
       test(`${program.id} ${program.label}: the build refuses it with ${program.code}`, async () => {
         expect(program.prints).toContain(` error ${program.code}: `);
-        expect(await checkFiles({ 'src/main.ts': `${program.port}\n`, 'src/prelude.ts': prelude })).toBe(
+        expect(await checkFiles({ 'src/main.ts': `${program.port}\n`, 'src/Prelude.ts': prelude })).toBe(
           program.prints!,
         );
       }, 60_000);
     } else if (program.file) {
       test(`${program.id} ${program.label}: builds, with nothing reported`, async () => {
-        expect(await checkFiles({ 'src/main.ts': read(program.file!), 'src/prelude.ts': prelude })).toBe('');
+        expect(await checkFiles({ 'src/main.ts': read(program.file!), 'src/Prelude.ts': prelude })).toBe('');
       }, 60_000);
     }
   }
@@ -209,7 +209,7 @@ describe('the reading of a fixture', () => {
       '',
       'Why.',
       '',
-      'Port: `e2e/scenarios-app/ports/core-1-2.ts`',
+      'Port: `e2e/scenarios-app/ports/Core1V2.ts`',
       '',
       '## 3. CYCLE: no equivalent',
       '',
@@ -234,7 +234,7 @@ describe('the reading of a fixture', () => {
           code: null,
           port: null,
           prints: null,
-          file: 'e2e/scenarios-app/ports/core-1-2.ts',
+          file: 'e2e/scenarios-app/ports/Core1V2.ts',
         },
         {
           id: 'S-core-1.3',

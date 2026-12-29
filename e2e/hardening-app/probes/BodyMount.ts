@@ -1,0 +1,17 @@
+import { defineComponent, signal, html, repeat } from 'thane';
+import { expose } from '../services/Expose.js';
+
+// A component whose template starts with text and holds a list, bindings and an event,
+// mounted into document.body after the nodes the page already has (`&target=body`).
+export const HardeningBodyMount = defineComponent(() => {
+  const t = signal('t0');
+  const items = signal(['a', 'b']);
+  const clicks = signal(0);
+  expose('bodyMount', { t, items, clicks });
+  // prettier-ignore
+  return html`body ${t()}
+    <div class="body-mount" title=${t()}>
+      <ul class="body-mount-list">${repeat(items(), (it) => html`<li class="body-mount-row">${it}</li>`)}</ul>
+      <button class="body-mount-btn" @click=${() => clicks(clicks() + 1)}>${clicks()}</button>
+    </div>`;
+});

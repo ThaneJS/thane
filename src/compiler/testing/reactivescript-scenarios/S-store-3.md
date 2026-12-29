@@ -6,4 +6,4 @@ The programs that ReactiveScript's scenario [S-store-3](https://github.com/solid
 
 A list of records that are made anew on each change, with no key. Without a key a row stays with its position: the first row's element is the same one after the change, and the second row's text is updated.
 
-Port: `e2e/scenarios-app/ports/store-3-1.ts`
+Port: `e2e/scenarios-app/ports/Store3V1.ts`

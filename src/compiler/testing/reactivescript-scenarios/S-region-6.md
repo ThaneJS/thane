@@ -8,7 +8,7 @@ A function that sets up an effect is given one read of a signal, and its result 
 
 ```ts
 import { defineComponent, effect, html, signal } from 'thane';
-import { log } from './prelude.js';
+import { log } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const watch = (v: number) => {
@@ -31,4 +31,4 @@ src/main.ts:11:41 - error THANE417: `w` was read once from `n()` in setup and wi
 
 A function that makes a signal is called in the view. The binding calls the function again for each change of `n`, and the view shows `n`. Each call makes a new signal, so one made there holds nothing from one change to the next.
 
-Port: `e2e/scenarios-app/ports/region-6-2.ts`
+Port: `e2e/scenarios-app/ports/Region6V2.ts`

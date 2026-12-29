@@ -1,5 +1,5 @@
 import { mount } from 'thane';
-import { ContractApp } from './contract-app.js';
+import { ContractApp } from './components/ContractApp.js';
 
 const handle = mount(ContractApp, { target: document.getElementById('app') ?? undefined });
 

@@ -8,7 +8,7 @@ An action writes into a loaded list, after its `await`, a row it was given at th
 
 ```ts
 import { action, computed, defineComponent, html, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 type Row = { id: number; title: string };
 
@@ -34,7 +34,7 @@ The same, with a row read from the list before the `await`. What is loaded is an
 
 ```ts
 import { action, computed, defineComponent, html, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 type Row = { id: number; title: string };
 
@@ -61,7 +61,7 @@ An action copies, after its `await`, a row of one loaded list into another. What
 
 ```ts
 import { action, computed, defineComponent, html, when } from 'thane';
-import { ask } from './prelude.js';
+import { ask } from './Prelude.js';
 
 export const App = defineComponent(() => {
   const todo = computed(async (signal) => ask('todo', signal).catch(() => ''));

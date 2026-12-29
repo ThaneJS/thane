@@ -6,16 +6,16 @@ The programs that ReactiveScript's scenario [S-infer-8](https://github.com/solid
 
 A handler adds one to a counter and calls an action, and is clicked again before the action has answered. No write is held in Thane: it is there for the next read. The second click reads `1` and makes `2`: the two cards have two ids.
 
-Port: `e2e/scenarios-app/ports/infer-8-1.ts`
+Port: `e2e/scenarios-app/ports/Infer8V1.ts`
 
 ## 2. STALE_NEXT_READ: correct
 
 An action adds one to a signal and then waits, and is called again while it waits. No write is held in Thane: it is there for the next read. The second call goes from `2` to `3`.
 
-Port: `e2e/scenarios-app/ports/infer-8-2.ts`
+Port: `e2e/scenarios-app/ports/Infer8V2.ts`
 
 ## 3. STALE_NEXT_READ: correct
 
 A handler writes a counter from itself beside a plain read of it, and is clicked twice. No write is held in Thane: it is there for the next read. The two clicks make `1` and `2`.
 
-Port: `e2e/scenarios-app/ports/infer-8-3.ts`
+Port: `e2e/scenarios-app/ports/Infer8V3.ts`

@@ -30,9 +30,9 @@ const ROUTES = `
 import { defineRoutes } from 'thane/router';
 
 const Routes = defineRoutes({
-  '/': { component: () => import('./pages/home.js').then((m) => m.HomePage) },
-  '/about': { component: () => import('./pages/about.js').then((m) => m.AboutPage) },
-  notFound: { component: () => import('./pages/home.js').then((m) => m.HomePage) },
+  '/': { component: () => import('./pages/Home.js').then((m) => m.HomePage) },
+  '/about': { component: () => import('./pages/About.js').then((m) => m.AboutPage) },
+  notFound: { component: () => import('./pages/Home.js').then((m) => m.HomePage) },
 });
 
 export default Routes;
@@ -51,8 +51,8 @@ const buildRoutedProject = async (homeTarget: string): Promise<string> => {
   const project = await createTempProject(MAIN, {
     'tsconfig.json': TSCONFIG,
     'src/routes.ts': ROUTES,
-    'src/pages/home.ts': page('HomePage', homeTarget),
-    'src/pages/about.ts': page('AboutPage', '/'),
+    'src/pages/Home.ts': page('HomePage', homeTarget),
+    'src/pages/About.ts': page('AboutPage', '/'),
   });
   try {
     await runBuild(createTestBuildConfig(project, { strictTypeCheck: true }));
@@ -110,9 +110,9 @@ import { defineRoutes, metaName } from 'thane/router';
 
 const Routes = defineRoutes(
   {
-    '/': { component: () => import('./pages/home.js').then((m) => m.HomePage), meta: ${homeMeta} },
-    '/about': { component: () => import('./pages/about.js').then((m) => m.AboutPage), meta: { title: 'About' } },
-    notFound: { component: () => import('./pages/home.js').then((m) => m.HomePage) },
+    '/': { component: () => import('./pages/Home.js').then((m) => m.HomePage), meta: ${homeMeta} },
+    '/about': { component: () => import('./pages/About.js').then((m) => m.AboutPage), meta: { title: 'About' } },
+    notFound: { component: () => import('./pages/Home.js').then((m) => m.HomePage) },
   },
   {
     meta: { siteUrl: 'https://example.com', titleTemplate: '%s | Example' },
@@ -137,8 +137,8 @@ const buildMetaProject = async (homeMeta: string, setMetaArgument: string): Prom
   const project = await createTempProject(MAIN, {
     'tsconfig.json': TSCONFIG,
     'src/routes.ts': META_ROUTES(homeMeta),
-    'src/pages/home.ts': metaPage('HomePage', setMetaArgument),
-    'src/pages/about.ts': page('AboutPage', '/'),
+    'src/pages/Home.ts': metaPage('HomePage', setMetaArgument),
+    'src/pages/About.ts': page('AboutPage', '/'),
   });
   try {
     await runBuild(createTestBuildConfig(project, { strictTypeCheck: true }));
@@ -234,15 +234,15 @@ describe('The error route', () => {
       'tsconfig.json': TSCONFIG,
       'src/routes.ts': [
         "import { defineRoutes } from 'thane/router';",
-        "import { HomePage } from './pages/home.js';",
-        "import { ErrorPage } from './pages/error.js';",
+        "import { HomePage } from './pages/Home.js';",
+        "import { ErrorPage } from './pages/Error.js';",
         '',
         "const Routes = defineRoutes({ '/': { component: HomePage }, notFound: { component: HomePage }, error: { component: ErrorPage } });",
         'export default Routes;',
         '',
       ].join('\n'),
-      'src/pages/home.ts': page('HomePage', '/'),
-      'src/pages/error.ts': [
+      'src/pages/Home.ts': page('HomePage', '/'),
+      'src/pages/Error.ts': [
         "import { definePage, html } from 'thane';",
         '',
         "export const ErrorPage = definePage('error', ({ route }) => {",
@@ -275,8 +275,8 @@ describe('Typed search values', () => {
       'tsconfig.json': TSCONFIG,
       'src/routes.ts': [
         "import { defineRoutes, searchFlag, searchNumber, searchOneOf, searchString } from 'thane/router';",
-        "import { ProductsPage } from './pages/products.js';",
-        "import { HomePage } from './pages/home.js';",
+        "import { ProductsPage } from './pages/Products.js';",
+        "import { HomePage } from './pages/Home.js';",
         '',
         'const Routes = defineRoutes({',
         "  '/products': {",
@@ -288,8 +288,8 @@ describe('Typed search values', () => {
         'export default Routes;',
         '',
       ].join('\n'),
-      'src/pages/home.ts': page('HomePage', '/products'),
-      'src/pages/products.ts': [
+      'src/pages/Home.ts': page('HomePage', '/products'),
+      'src/pages/Products.ts': [
         "import { definePage, html } from 'thane';",
         "import { navigate } from 'thane/router';",
         '',
