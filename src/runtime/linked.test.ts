@@ -250,6 +250,87 @@ describe('linked: a read is never behind its sources', () => {
   });
 });
 
+/** The signals of a production build, where a cycle has no check that stops it */
+const production = async (): Promise<typeof import('./signal.js')> => {
+  const { outputs } = await Bun.build({
+    entrypoints: [`${import.meta.dir}/signal.ts`],
+    define: { __THANE_DEV__: 'false' },
+  });
+  return import(`data:text/javascript,${encodeURIComponent(await outputs[0]!.text())}`);
+};
+
+describe.each([
+  ['a development build', async () => import('./signal.js')],
+  ['a production build', production],
+] as const)('linked: a computed that makes an array or an object as its source, in %s', (_, load) => {
+  test('it comes to rest when a computed reads it, and what follows has the new list', async () => {
+    const { signal, computed, effect, linked } = await load();
+    const all = signal([1]);
+    const own = computed(() => all().filter((n) => n > 0));
+    const spots = linked(() => own().map((n) => ({ n })));
+    const marks = computed(() => [...spots()]);
+    const seen: number[] = [];
+    effect(() => {
+      seen.push(marks().length);
+    });
+    all([1, 2]);
+    expect(seen).toEqual([1, 2]);
+    expect(marks()).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
+  test('two of them over one computed come to rest too', async () => {
+    const { signal, computed, linked } = await load();
+    const all = signal([1]);
+    const own = computed(() => all().filter((n) => n > 0));
+    const a = linked(() => [...own()]);
+    const b = linked(() => [...own()]);
+    const seen: number[] = [];
+    computed(() => a().length + b().length).subscribe((count) => seen.push(count), true);
+    all([1, 2]);
+    expect(seen).toEqual([4]);
+  });
+
+  test('a write to another signal does not take away what was written', async () => {
+    const { batch, signal, computed, effect, linked, untrack } = await load();
+    const tasks = signal(['milk', 'bread']);
+    const open = computed(() => tasks().filter((task) => task !== 'done'));
+    const title = linked(() => open()[0]!);
+    const other = signal(0);
+    title('typed');
+    batch(() => {
+      other(1);
+      expect(title()).toBe('typed');
+    });
+    expect(title()).toBe('typed');
+
+    const pressed = signal(0);
+    effect(() => {
+      if (pressed()) {
+        other(2);
+        untrack(title);
+      }
+    });
+    pressed(1);
+    expect(title()).toBe('typed');
+
+    tasks(['eggs']);
+    expect(title()).toBe('eggs');
+  });
+
+  test('in a batch, a write made after its source changed and was read stays', async () => {
+    const { batch, signal, computed, linked } = await load();
+    const tasks = signal(['milk']);
+    const open = computed(() => tasks().filter((task) => task !== 'done'));
+    const title = linked(() => open()[0]!);
+    batch(() => {
+      tasks(['eggs']);
+      expect(title()).toBe('eggs');
+      title('typed');
+    });
+    expect(title()).toBe('typed');
+  });
+});
+
 describe('linked: errors and ownership', () => {
   test('a function that throws at the start throws from linked()', () => {
     expect(() =>

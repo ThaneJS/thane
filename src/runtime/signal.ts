@@ -28,10 +28,11 @@
  *     hold too
  *
  * Computed:
- *   - Dirty-marked when a dependency notifies; re-evaluated lazily, on the next read
+ *   - Dirty-marked when a dependency notifies; brought up to date lazily, on the next read
  *   - A diamond notifies the join once, with the final value
  *   - Reads are fresh: read inside a notification pass or a batch() function, where a source may have
- *     changed without notifying yet, a computed computes again when any signal was written since
+ *     changed without notifying yet, a computed looks at its sources when any signal was written since
+ *   - Its function runs only when a source holds another value than the last run read
  */
 
 import type { AsyncComputed, Signal, ReadonlySignal } from './types.js';
@@ -440,6 +441,51 @@ export const __failure = (thrown: unknown, what: string): Error =>
     : new Error(thrown == null ? `[thane] ${what} failed without an error` : String(thrown), { cause: thrown });
 
 /**
+ * What a function can read and follow: a signal, a linked signal or a computed. `_v` is what it holds: its value, or
+ * the error that a computed's function threw. `_r` brings that up to date, where a write may not have reached it yet;
+ * a plain signal always is, and has none.
+ */
+type Source = Signal<unknown> & { _v: unknown; _r?: () => void };
+
+/**
+ * What a computed or a linked signal read when it last ran: what each source held, whether the run that is going on
+ * has read it, and what stops following it.
+ */
+type Sources = Map<Source, [held: unknown, read: boolean, stop?: () => void]>;
+
+/** Registers what a run reads (see _follow) */
+const _reading = (sources: Sources): Tracker => ({
+  _track: (source) => {
+    const entry = sources.get(source as Source);
+    if (entry) entry[1] = true;
+    else sources.set(source as Source, [0, true]);
+  },
+});
+
+/** A run is over: follows what it read, and no longer what only the run before it read. Without `onChange`, nothing */
+const _follow = (sources: Sources, onChange?: () => void): void => {
+  for (const [source, entry] of sources) {
+    if (onChange && entry[1]) {
+      entry[0] = source._v;
+      entry[1] = false;
+      entry[2] ??= source.subscribe(onChange, true);
+    } else {
+      entry[2]?.();
+      sources.delete(source);
+    }
+  }
+};
+
+/** Whether a source holds something else than was read */
+const _changed = (sources: Sources): boolean => {
+  for (const [source, entry] of sources) {
+    source._r?.();
+    if (!Object.is(source._v, entry[0])) return true;
+  }
+  return false;
+};
+
+/**
  * With an `async` function, a value that is loaded: `user()` is the last value it loaded, and `undefined` until
  * the first one is in.
  *
@@ -471,8 +517,8 @@ export function computed<T>(derivation: (signal: AbortSignal) => Promise<T>): As
  * the build (THANE418), and one that is made two calls deep throws in a development build.
  * Write in the handler or action that makes the change.
  * Its first value is worked out as it is made, so what the function reads is declared above it (THANE431).
- * The function can run again without a change in what it reads, so it makes no signal, computed or effect
- * (THANE432): those are made once, in the setup, a store or the run of an async computed.
+ * The function runs again when a signal it read has changed, and only then. What it makes is made again, so it makes
+ * no signal, computed or effect (THANE432): those are made once, in the setup, a store or the run of an async computed.
  * When the function throws, a read throws its error; a subscriber, such as a template binding, keeps the last
  * value, and the error is reported after the notification unless a read was given it.
  *
@@ -545,13 +591,12 @@ export function computed<T>(
   // A read throws it. Subscribers are given a value, the last one there was, so an error that only they were
   // told of is reported when their notification is over (reportUnread)
   let failed = 0;
-  // Dep map: signal → unsubscribe fn (supports O(1) differential updates)
-  const depUnsubs = new Map<Signal<unknown>, () => void>();
+  const sources: Sources = new Map();
   // Subscriber slots, kept like a signal's (sharedSubscribe, _compact); notification stays separate
   const slots: Slots<T> = { _s: [], _nc: 0, _nn: 0 };
-  // The write count when the value was computed: read inside a notification pass or a batch()
-  // function, where a dependency may have changed without notifying yet, a computed whose count is
-  // behind computes again, so the read is fresh
+  // The write count when the value was last known to be right: read inside a notification pass or a batch()
+  // function, where a source may have changed without notifying yet, a computed whose count is behind looks
+  // at its sources again, so the read is fresh
   let computedAt = -1;
   // The value the subscribers were last given: a change is measured against it, not against the
   // value, which a fresh read may already have updated
@@ -560,13 +605,7 @@ export function computed<T>(
   // read it is to hear of the value it has now, though that is the one the subscribers were last given
   let shown = false;
 
-  // Deps set populated during evaluation (null outside evaluate)
-  let _evalDeps: Set<Signal<unknown>> | null = null;
-  const tracker = {
-    _track: (sig: Signal<unknown>) => {
-      _evalDeps!.add(sig);
-    },
-  };
+  const tracker = _reading(sources);
 
   /**
    * Mark dirty and schedule notification: a source tells it inside a notification (a signal's, or another
@@ -597,7 +636,7 @@ export function computed<T>(
     const len = subscribers.length;
     if (disposed || len === slots._nn) return;
     _notificationDepth++;
-    if (dirty || computedAt !== _writes) evaluate();
+    refresh();
     if (failed || shown || !Object.is(notified, value)) {
       notified = value;
       shown = false;
@@ -628,16 +667,9 @@ export function computed<T>(
     }
   };
 
-  /**
-   * Evaluate with differential dependency tracking.
-   *
-   * Diffs old deps against newly-tracked deps — only subscribes/unsubscribes
-   * the delta. When the dep set is stable (common case), this is O(0) work.
-   */
+  /** Runs the function, and follows what it read */
   const evaluate = () => {
     computedAt = _writes;
-    const newDeps = new Set<Signal<unknown>>();
-    _evalDeps = newDeps;
     const prev = _activeTracker;
     _activeTracker = tracker;
     try {
@@ -649,28 +681,26 @@ export function computed<T>(
     } finally {
       dirty = false;
       _activeTracker = prev;
-      _evalDeps = null;
     }
-    if (disposed) return;
+    fn._v = failed ? error : value;
+    _follow(sources, disposed ? undefined : markDirty);
+  };
 
-    // Subscribe to newly-added deps
-    for (const dep of newDeps) {
-      if (!depUnsubs.has(dep)) {
-        depUnsubs.set(dep, dep.subscribe(markDirty, true));
-      }
-    }
-    // Unsubscribe from removed deps
-    for (const [dep, unsub] of depUnsubs) {
-      if (!newDeps.has(dep)) {
-        unsub();
-        depUnsubs.delete(dep);
+  /**
+   * Brings the value up to date. The function runs only when a source holds another value than it read: run again
+   * for a write elsewhere, one that makes an array would give another array for the same values, which is a change
+   * to what reads it. A linked signal over it lost what was written to it, and one that a computed reads never came
+   * to rest.
+   */
+  const refresh = () => {
+    if (!disposed && (dirty || (_notificationDepth && computedAt !== _writes))) {
+      if (_changed(sources)) evaluate();
+      else {
+        dirty = false;
+        computedAt = _writes;
       }
     }
   };
-
-  // Initial evaluation
-  evaluate();
-  notified = value;
 
   // The computed signal function — read-only
   const fn = (() => {
@@ -683,16 +713,19 @@ export function computed<T>(
       parentTracker._track(fn as unknown as Signal<unknown>);
     }
 
-    if (dirty || (_notificationDepth > 0 && computedAt !== _writes)) {
-      evaluate();
-    }
+    refresh();
     if (!Object.is(notified, value)) shown = true;
     if (failed) {
       failed = 2;
       throw error;
     }
     return value;
-  }) as unknown as ReadonlySignal<T> & { dispose: () => void };
+  }) as unknown as ReadonlySignal<T> & { dispose: () => void } & Pick<Source, '_v' | '_r'>;
+  fn._r = refresh;
+
+  // Initial evaluation
+  evaluate();
+  notified = value;
 
   // Subscribe method — mimics signal.subscribe interface
   fn.subscribe = (cb: (val: T) => void, skipInitial?: boolean): (() => void) => {
@@ -702,8 +735,7 @@ export function computed<T>(
     const first = slots._s.length === slots._nn;
     const unsubscribe = (sharedSubscribe<T>).call(slots as SignalInternal<T>, cb, true);
     if (first || !skipInitial) {
-      // Re-evaluate if dirty before calling subscriber
-      if (dirty && !disposed) evaluate();
+      refresh();
       // Those that follow already are still to be told of a change that waits
       if (first) {
         notified = value;
@@ -727,8 +759,7 @@ export function computed<T>(
   // Dispose method — unsubscribe from all dependencies
   fn.dispose = () => {
     disposed = true;
-    for (const unsub of depUnsubs.values()) unsub();
-    depUnsubs.clear();
+    _follow(sources);
     slots._s.length = 0;
     slots._nn = 0;
   };
@@ -938,51 +969,23 @@ export const linked = <T>(derivation: () => T): Signal<T> & { dispose: () => voi
     };
   }
 
-  // Each signal the function read when it last ran: the value it had, and what stops following it
-  const sources = new Map<Signal<unknown>, [value: unknown, stop: () => void]>();
-  let reads: Set<Signal<unknown>> = new Set();
-  const tracker: Tracker = { _track: (source) => reads.add(source) };
+  const sources: Sources = new Map();
+  const tracker = _reading(sources);
   let disposed = false;
-
-  /** What a source holds: its value, or the error it throws (a computed's) */
-  const held = (source: Signal<unknown>): unknown => {
-    try {
-      return untrack(source);
-    } catch (err) {
-      return err;
-    }
-  };
 
   /**
    * Runs the function: its value. The signals it read are the ones followed from here on, also when it threw: one
    * of them is what will let it run.
    */
   const derive = (): T => {
-    const read = (reads = new Set());
     const before = _activeTracker;
     _activeTracker = tracker;
     try {
       return derivation();
     } finally {
       _activeTracker = before;
-      for (const [source, entry] of sources) {
-        if (!read.has(source)) {
-          entry[1]();
-          sources.delete(source);
-        }
-      }
-      for (const source of read) {
-        const entry = sources.get(source);
-        if (entry) entry[0] = held(source);
-        else if (!disposed) sources.set(source, [held(source), source.subscribe(sync, true)]);
-      }
+      _follow(sources, disposed ? undefined : sync);
     }
-  };
-
-  /** Whether a signal the function read no longer holds the value it had */
-  const stale = (): boolean => {
-    for (const [source, entry] of sources) if (!Object.is(held(source), entry[0])) return true;
-    return false;
   };
 
   /** A signal's write, without the check for a write in a computed: this one is the signal's own */
@@ -997,27 +1000,33 @@ export const linked = <T>(derivation: () => T): Signal<T> & { dispose: () => voi
 
   /** A source has changed: the function's value again */
   const sync = (): void => {
-    if (stale()) write(derive());
+    if (_changed(sources)) write(derive());
+  };
+  /**
+   * Before a read: a source may have changed without having notified yet, in a batch() or for a subscriber that runs
+   * before this signal has heard. The read is of the function's value all the same
+   */
+  const refresh = (): void => {
+    if (_notificationDepth) sync();
   };
 
   const fn = function linkedFunction(newValue?: T): T {
     if (arguments.length === 0) {
       const active = _activeTracker;
       if (active !== null) active._track(fn as unknown as Signal<unknown>);
-      // A source may have changed without having notified yet: in a batch(), or for a subscriber that runs
-      // before this signal has heard. The read is of the function's value all the same
-      if (_notificationDepth) sync();
+      refresh();
       return fn._v;
     }
 
     if (typeof __THANE_DEV__ === 'undefined' || __THANE_DEV__) _refuseInComputed();
 
     // A write is over the function's value as it is now: a source that changed before it does not undo it
-    if (_notificationDepth && stale()) derive();
+    if (_notificationDepth && _changed(sources)) derive();
     write(newValue!);
     return fn._v;
-  } as SignalInternal<T> & { dispose: () => void };
+  } as SignalInternal<T> & { dispose: () => void; _r: () => void };
 
+  fn._r = refresh;
   fn._v = derive();
   fn._s = [];
   fn._nc = 0;
@@ -1025,8 +1034,7 @@ export const linked = <T>(derivation: () => T): Signal<T> & { dispose: () => voi
   fn.subscribe = sharedSubscribe;
   fn.dispose = () => {
     disposed = true;
-    for (const entry of sources.values()) entry[1]();
-    sources.clear();
+    _follow(sources);
   };
   _owner?.push(fn.dispose);
 

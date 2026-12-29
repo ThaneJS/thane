@@ -1,10 +1,9 @@
 /**
  * THANE432 — no-signal-in-computed
  *
- * A computed's function can run again without a change in what it reads: a read while subscribers run computes
- * again when any signal was written since. What the function makes is then made again. A signal is made anew with
- * its first value, and what was written to the one before is lost; an effect or a computed made there is one more
- * each run, and the ones before are not disposed:
+ * A computed's function runs again when a signal it read has changed, and what the function makes is made again. A
+ * signal is made anew with its first value, and what was written to the one before is lost; an effect or a computed
+ * made there is one more each run, and the ones before are not disposed:
  *
  *   const rows = computed(() => items().map((item) => signal(item)));          // ❌ made again on each run
  *

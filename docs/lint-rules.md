@@ -1618,11 +1618,9 @@ function.
 
 **Severity:** Error
 
-A computed's function can run again without a change in what it reads: a read while subscribers run computes again
-when any signal was written since ([Known Limitations](https://thanejs.dev/docs/concepts/known-limitations#loading)). What
-the function makes is made again. A signal or a linked signal starts over from its first value, and what was
-written to the one before is lost; a computed or an effect is one more on each run, and the ones before are not
-disposed.
+A computed's function runs again when a signal it read has changed, and what the function makes is made again. A signal
+or a linked signal starts over from its first value, and what was written to the one before is lost; a computed or an
+effect is one more on each run, and the ones before are not disposed.
 
 <!-- fails: THANE432 -->
 ```typescript

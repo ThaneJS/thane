@@ -5,7 +5,8 @@
 import { describe, expect, test } from 'bun:test';
 import { action, __opt } from './action.js';
 import { __ac } from './async-computed.js';
-import { batch, computed, effect, linked, onCleanup, signal, __guarded } from './signal.js';
+import { batch, computed, effect, linked, onCleanup, signal, untrack, __guarded } from './signal.js';
+import type { Signal } from './types.js';
 
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -135,6 +136,174 @@ describe('a computed of a computed, in a batch', () => {
         expect({ seed, step, right: checks.every((check) => check()) }).toEqual({ seed, step, right: true });
       }
       for (const stop of stops) stop();
+    }
+  });
+});
+
+describe('the function of a computed', () => {
+  test('runs once for a change of what it reads, whatever else is written and however often it is read', () => {
+    let runs = 0;
+    const items = signal([1, 2]);
+    const other = signal(0);
+    const even = computed(() => {
+      runs++;
+      return items().filter((item) => item % 2 === 0);
+    });
+    even.subscribe(() => {}, true);
+    const first = even();
+    batch(() => {
+      for (let write = 1; write < 4; write++) {
+        other(write);
+        expect(even()).toBe(first);
+      }
+    });
+    expect(runs).toBe(1);
+
+    batch(() => {
+      items([2, 4]);
+      expect(even()).toEqual([2, 4]);
+      other(9);
+      expect(even()).toEqual([2, 4]);
+    });
+    expect(runs).toBe(2);
+  });
+
+  test('does not run for a write that is taken back before anything reads it', () => {
+    let runs = 0;
+    const n = signal(1);
+    const list = computed(() => {
+      runs++;
+      return [n()];
+    });
+    const seen: number[][] = [];
+    list.subscribe((value) => seen.push(value), true);
+    batch(() => {
+      n(2);
+      n(1);
+    });
+    expect(runs).toBe(1);
+    expect(seen).toEqual([]);
+  });
+
+  test('what it reads in untrack() is of the time it ran, in a batch too', () => {
+    const label = signal('Count');
+    const count = signal(5);
+    const other = signal(0);
+    const display = computed(() => `${untrack(label)}: ${count()}`);
+    label('Total');
+    batch(() => {
+      other(1);
+      expect(display()).toBe('Count: 5');
+    });
+    count(6);
+    expect(display()).toBe('Total: 6');
+  });
+
+  test('two that read each other in a circle end with an error, and do not hang', async () => {
+    const flag = signal(false);
+    const a: () => number = computed(() => (flag() ? b() : 0));
+    const b = computed(() => a() + 1);
+    b.subscribe(() => {}, true);
+    const errors = await reported(() => void flag(true));
+    expect(errors.length).toBeGreaterThan(0);
+    expect(() => b()).toThrow(RangeError);
+  });
+
+  /**
+   * Networks of signals, computeds (most make an array) and linked signals, written and read in batches, against a
+   * plain model: a linked signal holds what was written to it until something under it is written after that.
+   */
+  test('random networks with linked signals: every one holds what the model says, and so does what follows it', () => {
+    type Read = () => number | number[];
+    interface Node {
+      kind: 'signal' | 'computed' | 'linked';
+      from: number[];
+      read: Read;
+      write?: (value: number) => void;
+      /** In the model: what it holds, and what was under it when it was given that */
+      value: number;
+      under: string;
+    }
+    const plain = (value: number | number[]): number => (Array.isArray(value) ? value[0]! : value);
+    const joined = (values: number[]): number => values.reduce((all, value) => (all * 31 + value) % 2147483629, 7);
+
+    for (let seed = 1; seed <= 1500; seed++) {
+      let state = seed * 7919;
+      const pick = (count: number): number =>
+        Math.floor(((state = (state * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * count) % count;
+      // No two written values are the same, so that a change is one in the model as well
+      let written = 0;
+      const fresh = (): number => (++written * 15485863) % 2147483647;
+      const nodes: Node[] = [];
+
+      const stamp = (index: number): string => {
+        const { kind, from } = nodes[index]!;
+        return kind === 'computed' ? from.map(stamp).join() : String(want(index));
+      };
+      const under = ({ from }: Node): string => from.map(stamp).join('|');
+      const want = (index: number): number => {
+        const node = nodes[index]!;
+        if (node.kind === 'computed') return joined(node.from.map(want));
+        if (node.kind === 'linked' && under(node) !== node.under) {
+          node.under = under(node);
+          node.value = joined(node.from.map(want));
+        }
+        return node.value;
+      };
+
+      for (let count = 0; count < 3; count++) {
+        const value = fresh();
+        const source = signal(value);
+        nodes.push({ kind: 'signal', from: [], read: source, write: source, value, under: '' });
+      }
+      for (let count = 3 + pick(5); count > 0; count--) {
+        const from = [...new Set(Array.from({ length: 1 + pick(3) }, () => pick(nodes.length)))];
+        const inArray = pick(5) < 3;
+        const wrapped = (value: number): number | number[] => (inArray ? [value] : value);
+        const run: Read = () => wrapped(joined(from.map((index) => plain(nodes[index]!.read()))));
+        const node: Node = { kind: 'computed', from, read: run, value: 0, under: '' };
+        if (pick(2)) {
+          const value = linked(run);
+          Object.assign(node, { kind: 'linked', read: value, write: (next: number) => value(wrapped(next)) });
+          node.under = under(node);
+          node.value = joined(from.map(want));
+        } else node.read = computed(run);
+        nodes.push(node);
+      }
+      const told: [index: number, last: () => number][] = [];
+      for (let count = 0; count < 4; count++) {
+        const index = pick(nodes.length);
+        const { read } = nodes[index]!;
+        let last = NaN;
+        if (pick(2)) effect(() => void (last = plain(read())));
+        else (read as Signal<number | number[]>).subscribe((value) => (last = plain(value)));
+        told.push([index, () => last]);
+      }
+
+      const right = (index: number): boolean => plain(nodes[index]!.read()) === want(index);
+      const writable = nodes.filter(({ write }) => write);
+      for (let step = 0; step < 12; step++) {
+        let inBatch = true;
+        batch(() => {
+          for (let count = 1 + pick(4); count > 0; count--) {
+            if (pick(3) === 0) inBatch &&= right(pick(nodes.length));
+            const node = writable[pick(writable.length)]!;
+            // Written over what it holds by now: what changed before does not undo it
+            if (node.kind === 'linked') node.under = under(node);
+            node.value = fresh();
+            node.write!(node.value);
+          }
+        });
+        const after = nodes.every((_, index) => right(index));
+        const followed = told.every(([index, last]) => last() === want(index));
+        expect({ seed, step, inBatch, after, followed }).toEqual({
+          seed,
+          step,
+          inBatch: true,
+          after: true,
+          followed: true,
+        });
+      }
     }
   });
 });

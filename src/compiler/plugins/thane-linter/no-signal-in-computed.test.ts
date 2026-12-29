@@ -139,18 +139,12 @@ const list = [linked(() => signal(items().length))];`),
 
   test('today, before the rule: a write to a row signal is lost when the computed runs again', () => {
     const items = signal([1, 2]);
-    const other = signal(0);
     const rows = computed(() => items().map((item) => signal(item)));
     rows()[0]!(10);
     expect(rows()[0]!()).toBe(10);
-    // A notification computes it again, and the row signal is made anew
-    let seen = 0;
-    const off = other.subscribe(() => {
-      seen = rows()[0]!();
-    });
-    other(1);
-    off();
-    expect(seen).toBe(1);
+    // An item is added, and the signal of the first row is made anew as well
+    items([1, 2, 3]);
+    expect(rows()[0]!()).toBe(1);
   });
 
   test('a build that makes a signal in a computed stops, at the call', async () => {

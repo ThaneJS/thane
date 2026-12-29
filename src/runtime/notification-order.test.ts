@@ -615,17 +615,17 @@ describe('computed in each situation', () => {
       'eval c',
       'eval d',
       '--set',
-      // b and c are dirty and d is not yet, but a was written since d computed: d computes again,
-      // reading b and c fresh, and the read gives 7
-      'eval d',
+      // b and c are dirty and d is not yet, but a was written since d computed: d looks at what it read, which
+      // computes b, finds it changed and computes again itself, reading c fresh. The read gives 7
       'eval b',
+      'eval d',
       'eval c',
       'a:2 d()=7',
       // queued computed notifications, in the order their sources marked them. b is current: notified with the
       // value its subscribers have not seen, without computing again
       'b:4',
-      // b's notification and c's each dirty-marked d, which waited for both: it computes once
-      'eval d',
+      // b's notification and c's each dirty-marked d, which waited for both. What it read is what they hold: it is
+      // current, and does not compute again
       'd:7',
     ]);
   });
@@ -649,7 +649,7 @@ describe('computed in each situation', () => {
 
     a(1);
 
-    expect(log).toEqual(['eval cb', '--', 'eval cb', 'a1 cb()=30', 'eval cb', 'b:3 cb()=30', 'cb:30']);
+    expect(log).toEqual(['eval cb', '--', 'eval cb', 'a1 cb()=30', 'b:3 cb()=30', 'cb:30']);
   });
 
   test('top-level batch: a read inside the batch is fresh; the computed notifies between two batched sources', () => {
@@ -679,11 +679,9 @@ describe('computed in each situation', () => {
       'in batch a()=1 sum()=3',
       'a:1',
       // the computed queue runs at the end of a's notification, before b is notified;
-      // the value is already final because b was written during the batch
-      'eval sum',
+      // the value is already final because b was written during the batch, and the read in it computed it
       'sum:3',
       'b:2',
-      'eval sum',
       'done',
     ]);
   });

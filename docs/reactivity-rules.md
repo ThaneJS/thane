@@ -378,8 +378,8 @@ src/main.ts:6:42 - error THANE431: The computed `label` reads `total` as it is m
 
 ### SG-7. Signals are made once, in a setup, a store or an async computed, and not in a computed
 
-A computed's function can run again without a change in what it reads, and what it makes is made again. Signals
-are made where their values arrive: in the setup, or in the run of the async computed that loads them.
+A computed's function runs again when a signal it read has changed, and what it makes is made again. Signals are made
+where their values arrive: in the setup, or in the run of the async computed that loads them.
 
 ```ts
 import { defineComponent, signal, html, repeat } from 'thane';
