@@ -434,6 +434,20 @@ if (pathname === '/asks') await fetch('/api/config');`;
   }, 60_000);
 });
 
+describe.skipIf(!findBrowser())('routes mounted alone, without a shell', () => {
+  test('have started as an app with a shell has: their pages are written', async () => {
+    // The entry's own mount() is of the shell: these pages mount the routes, and never get to it
+    const main = `mount(Routes);
+await new Promise(() => {});`;
+    await withApp(main, ['/', '/about'], async ({ dist, pages }) => {
+      const { written, notes } = await prerender({ distDir: dist, base: '/', pages });
+      expect(notes).toEqual([]);
+      expect(written).toEqual(['index.html', 'about/index.html']);
+      expect(await readFile(join(dist, 'about', 'index.html'), 'utf8')).toContain('<h1 class="page">about</h1>');
+    });
+  }, 60_000);
+});
+
 describe.skipIf(!findBrowser())('a file of the site that does not arrive', () => {
   /** Ends the connection of a request for a script, on the first visits of a page */
   const losing = async (visits: number, run: () => Promise<void>): Promise<void> => {

@@ -23,18 +23,19 @@ export interface Snapshot {
    * router.
    */
   route: string | null;
-  /** Whether the app has started: a `mount()` has put the marker its content starts at on the page */
+  /** Whether the app has started: a `mount()` has run on the page (see HAS_STARTED) */
   started: boolean;
   /** Whether the content the app mounted (what follows the marker its content starts at) takes room on the page */
   shown: boolean;
 }
 
 /**
- * Run in the opened page: whether its app has started. A page without a `<body>` never will: it is read at once,
- * and the reading fails with what is wrong.
+ * Run in the opened page: whether its app has started. A component's `mount()` puts the marker its content starts
+ * at on the page, and a router marks the route on `<html>`, also where the routes are mounted alone and there is no
+ * marker. A page without a `<body>` never starts: it is read at once, and the reading fails with what is wrong.
  */
 export const HAS_STARTED = `(() => {
-  if (!document.body) return true;
+  if (!document.body || document.documentElement.hasAttribute('data-thane-route')) return true;
   const comments = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
   while (comments.nextNode()) if (comments.currentNode.data === 'thane-prerender') return true;
   return false;
@@ -56,7 +57,8 @@ export const READ_PAGE = `(() => {
       field.setAttribute('value', field.value);
     }
   }
-  let started = false;
+  const route = document.documentElement.getAttribute('data-thane-route');
+  let started = route !== null;
   let shown = false;
   const comments = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
   for (let marker; !shown && (marker = comments.nextNode()); ) {
@@ -71,7 +73,7 @@ export const READ_PAGE = `(() => {
   }
   return JSON.stringify({
     path: location.pathname,
-    route: document.documentElement.getAttribute('data-thane-route'),
+    route,
     started,
     shown,
     body: document.body.innerHTML,
