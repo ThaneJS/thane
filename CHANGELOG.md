@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-29
+
+What a person typed into a field could be lost without a message, in an app that keeps it in a `linked()` signal over a `computed`. An app with such a field should move to this version; nothing has to change in its code.
+
+### Fixed
+
+- **What was written to a `linked()` signal stays until its source changes,** also when the source is a `computed` that makes a list or an object. With `const open = computed(() => tasks().filter((task) => !task.done))` and `const title = linked(() => open()[0].title)`, a write to any other signal could put `title` back to its first value: when it was read in a `batch()`, or while an effect or another subscriber ran.
+- **A `linked()` signal that makes a list or an object from such a `computed` comes to rest.** Read by another `computed`, or beside a second one like it, it was set again and again until an error stopped it ("Signals keep setting each other" in a development build, "Maximum call stack size exceeded" in production), and the page kept the old list.
+- **The function of a `computed` runs only when a signal it read has changed.** Read in a `batch()`, or while subscribers ran, it ran again after a write to any signal at all, and a list it made was then another list. A value it reads with `untrack()` is now always the one of its last run.
+- **Two `computed` functions that read each other in a circle end with an error** when something follows them. The page hung.
+- **`thane build --prerender` waits for its browser on Windows** when the browser still holds the file with its address. The build could end with `EBUSY: resource busy or locked`.
+
+### Performance
+
+- **Reading and updating a `computed` takes the same time or less** (Chrome 159): about 30% less for one that reads five signals, and for a `batch()` that reads one after each write. To create one takes about 10% more. An app that uses `computed` grows by about 110 bytes, before compression; any other app stays as it was.
+
 ### Changed
 
 - **THANE417 says what to write when the first value is the one you want:** its `fix:` line also names `untrack()`, beside a read in the template and a `computed`. `const total = untrack(() => cups() * 3.5)` was accepted before; the message did not say so.
