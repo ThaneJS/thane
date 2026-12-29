@@ -23,9 +23,22 @@ export interface Snapshot {
    * router.
    */
   route: string | null;
+  /** Whether the app has started: a `mount()` has put the marker its content starts at on the page */
+  started: boolean;
   /** Whether the content the app mounted (what follows the marker its content starts at) takes room on the page */
   shown: boolean;
 }
+
+/**
+ * Run in the opened page: whether its app has started. A page without a `<body>` never will: it is read at once,
+ * and the reading fails with what is wrong.
+ */
+export const HAS_STARTED = `(() => {
+  if (!document.body) return true;
+  const comments = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
+  while (comments.nextNode()) if (comments.currentNode.data === 'thane-prerender') return true;
+  return false;
+})()`;
 
 /**
  * Run in the opened page: writes what the user would see of each field into the markup (a binding sets a field's
@@ -43,11 +56,14 @@ export const READ_PAGE = `(() => {
       field.setAttribute('value', field.value);
     }
   }
+  let started = false;
   let shown = false;
   const comments = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
   for (let marker; !shown && (marker = comments.nextNode()); ) {
+    if (marker.data !== 'thane-prerender') continue;
+    started = true;
     const last = marker.parentNode.lastChild;
-    if (marker.data !== 'thane-prerender' || last === marker) continue;
+    if (last === marker) continue;
     const content = document.createRange();
     content.setStartAfter(marker);
     content.setEndAfter(last);
@@ -56,6 +72,7 @@ export const READ_PAGE = `(() => {
   return JSON.stringify({
     path: location.pathname,
     route: document.documentElement.getAttribute('data-thane-route'),
+    started,
     shown,
     body: document.body.innerHTML,
     attributes: [...document.body.attributes].map((attribute) => [attribute.name, attribute.value]),
@@ -85,16 +102,22 @@ export const comparablePath = (path: string): string => {
 
 /**
  * Whether a page is written with what the app showed on it, and what the build's log says about it. A page stays
- * as the build wrote it when the app left it for another path, or showed its notFound or error page there (a
- * guard that said no shows the notFound page at the route's own path). A page on which the router had mounted
- * no page yet (a guard or a lazy page still waiting) is written with what the app showed around it, if it
- * showed anything.
+ * as the build wrote it when the app left it for another path, had not started on it, or showed its notFound or
+ * error page there (a guard that said no shows the notFound page at the route's own path). A page on which the
+ * router had mounted no page yet (a guard or a lazy page still waiting) is written with what the app showed
+ * around it, if it showed anything.
  */
 export const verdict = (snapshot: Snapshot, path: string): { write: boolean; note?: string } => {
   if (comparablePath(snapshot.path) !== comparablePath(path)) {
     return {
       write: false,
       note: `${path}: left as it was, as the app went to ${snapshot.path} when the build opened it`,
+    };
+  }
+  if (!snapshot.started) {
+    return {
+      write: false,
+      note: `${path}: left as it was, as the app had not started when the build read it: no mount() had run`,
     };
   }
   if (snapshot.route === 'notFound' || snapshot.route === 'error') {

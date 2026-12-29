@@ -17,6 +17,11 @@ Files are named for what they hold, and the folder says what kind of thing that 
 
 - **`thane init` writes `src/app/components/App.ts`, `App.css` and `src/app/stores/Counter.ts`.** The guide for agents, the docs and the store example use the same names.
 
+### Fixed
+
+- **`thane build --prerender` writes no page without its app.** When a computer with many pages open refused the request for the app's own script, the page was written empty and the build said nothing. Such a page is now opened again, up to three times, and a file that still does not arrive is named in the log.
+- **`thane build --prerender` waits for an app that starts late,** as one that awaits something before its `mount()`, for 20 seconds at most. A page on which no `mount()` has run stays as the build wrote it, and the log says so. It was written with an empty body.
+
 ## [0.4.1] - 2026-12-29
 
 What a person typed into a field could be lost without a message, in an app that keeps it in a `linked()` signal over a `computed`. An app with such a field should move to this version; nothing has to change in its code.

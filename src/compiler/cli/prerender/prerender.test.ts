@@ -6,10 +6,12 @@
  */
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { Server, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BROWSER_VARIABLE, findBrowser, NO_BROWSER } from './browser.js';
 import { pageScript } from './page.js';
+import * as prerenderer from './prerender.js';
 import { fileAt, prerender, type PrerenderPage } from './prerender.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createBundler } from '../../bundler.js';
@@ -183,8 +185,8 @@ export const App = defineComponent(() => {
 });
 
 /**
- * An app of a few routes, built for production without --prerender (unless `build` says otherwise), so that a
- * test opens its pages with prerender() itself and reads the notes. `main` runs before the app mounts; each route
+ * An app of a few routes, built as with --prerender, but with its pages left as they are (unless `build` says
+ * `prerender: true`), so that a test opens them with prerender() itself and reads the notes. `main` runs before the app mounts; each route
  * shows `<h1>` with its name. The system's temporary folder is one of the test's own while the test runs, so
  * that what the browser leaves there is seen.
  */
@@ -220,7 +222,14 @@ mount(Shell, { routes: Routes });
   const saved = { TEMP: process.env['TEMP'], TMP: process.env['TMP'], TMPDIR: process.env['TMPDIR'] };
   try {
     for (const key of Object.keys(saved)) process.env[key] = temp;
-    await runBuild(createTestBuildConfig(project, { isProd: true, sourcemap: false, ...build }));
+    const opening = build.prerender
+      ? undefined
+      : spyOn(prerenderer, 'prerender').mockImplementation(async () => ({ written: [], notes: [] }));
+    try {
+      await runBuild(createTestBuildConfig(project, { isProd: true, sourcemap: false, ...build, prerender: true }));
+    } finally {
+      opening?.mockRestore();
+    }
     const pages = routes.map((route) => ({
       route,
       file: route === '/' ? 'index.html' : `${route.slice(1)}/index.html`,
@@ -274,7 +283,10 @@ describe.skipIf(!findBrowser())('200.html, the page without content', () => {
   }, 60_000);
 
   test('the pages keep their content when index.html is saved under `thane serve --prod --prerender`', async () => {
-    const project = await createTempProject("document.querySelector('#app')!.innerHTML = '<h1>shown</h1>';");
+    // The marker is what a mount() leaves on the page before its content
+    const project = await createTempProject(
+      "document.querySelector('#app')!.innerHTML = '<!--thane-prerender--><h1>shown</h1>';",
+    );
     const plugin = PostBuildPlugin({
       ...createTestBuildConfig(project, { isProd: true, serve: true, prerender: true, port: 0 }),
       buildContext: { ...(await createBuildContext(project.root)), prerender: true },
@@ -392,6 +404,84 @@ addEventListener('load', () => setTimeout(() => {
     } finally {
       warned.mockRestore();
     }
+  }, 60_000);
+});
+
+describe.skipIf(!findBrowser())('a page whose app has not started when it has loaded', () => {
+  test('is waited for, and one on which the app never starts is left as it was', async () => {
+    const main = `const { pathname } = location;
+if (pathname === '/late') await new Promise((go) => setTimeout(go, 1500));
+if (pathname === '/never') await new Promise(() => {});
+if (pathname === '/throws') throw new Error('no app');
+if (pathname === '/asks') await fetch('/api/config');`;
+    await withApp(main, ['/', '/late', '/never', '/throws', '/asks'], async ({ dist, pages }) => {
+      const file = (name: string): Promise<string> => readFile(join(dist, name, 'index.html'), 'utf8');
+      const left = ['never', 'throws', 'asks'];
+      const plain = await Promise.all(left.map(file));
+      const { written, notes } = await prerender({ distDir: dist, base: '/', pages });
+      expect(written).toEqual(['index.html', 'late/index.html']);
+      expect(await file('late')).toContain('<h1 class="page">late</h1>');
+      expect(await Promise.all(left.map(file))).toEqual(plain);
+      const why = 'left as it was, as the app had not started when the build read it: no mount() had run';
+      expect(notes).toEqual([
+        `/never: ${why}`,
+        '/throws: the page threw while the build had it open: Error: no app',
+        `/throws: ${why}`,
+        '/asks: read while it waits for /api/config (a build asks no server)',
+        `/asks: ${why}`,
+      ]);
+    });
+  }, 60_000);
+});
+
+describe.skipIf(!findBrowser())('a file of the site that does not arrive', () => {
+  /** Ends the connection of a request for a script, on the first visits of a page */
+  const losing = async (visits: number, run: () => Promise<void>): Promise<void> => {
+    const { emit } = Server.prototype;
+    const opened = new Map<string, number>();
+    const lost = spyOn(Server.prototype, 'emit').mockImplementation(function (this: Server, ...args: any[]): boolean {
+      const [event, request, response] = args as [string, IncomingMessage, ServerResponse];
+      if (event === 'request') {
+        const page = request.headers.referer ? new URL(request.headers.referer).pathname : undefined;
+        if (!page) opened.set(request.url!, (opened.get(request.url!) ?? 0) + 1);
+        else if (page === '/lost' && request.url!.endsWith('.js') && opened.get(page)! <= visits) {
+          response.socket!.destroy();
+          return true;
+        }
+      }
+      return emit.apply(this, args as Parameters<typeof emit>);
+    });
+    try {
+      await run();
+    } finally {
+      lost.mockRestore();
+    }
+  };
+
+  test('has its page opened again, and nothing is said when it arrives then', async () => {
+    await withApp('', ['/', '/lost'], async ({ dist, pages }) => {
+      await losing(1, async () => {
+        const { written, notes } = await prerender({ distDir: dist, base: '/', pages });
+        expect(notes).toEqual([]);
+        expect(written).toEqual(['index.html', 'lost/index.html']);
+        expect(await readFile(join(dist, 'lost', 'index.html'), 'utf8')).toContain('<h1 class="page">lost</h1>');
+      });
+    });
+  }, 60_000);
+
+  test('is named when it never does, and a page without its app is left as it was', async () => {
+    await withApp('', ['/', '/lost'], async ({ dist, pages }) => {
+      const plain = await readFile(join(dist, 'lost', 'index.html'), 'utf8');
+      await losing(3, async () => {
+        const { written, notes } = await prerender({ distDir: dist, base: '/', pages });
+        expect(written).toEqual(['index.html']);
+        expect(notes).toEqual([
+          expect.stringMatching(/^\/lost: opened 3 times, and did not get \/main-\w+\.js \(net::ERR_\w+\)$/),
+          '/lost: left as it was, as the app had not started when the build read it: no mount() had run',
+        ]);
+        expect(await readFile(join(dist, 'lost', 'index.html'), 'utf8')).toBe(plain);
+      });
+    });
   }, 60_000);
 });
 

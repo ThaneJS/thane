@@ -26,6 +26,7 @@ const snapshot = (over: Partial<Snapshot> = {}): Snapshot => ({
   attributes: [['class', 'own shell']],
   css: '.shell h1{color:red}',
   route: '/about',
+  started: true,
   shown: true,
   ...over,
 });
@@ -214,6 +215,18 @@ describe('whether a page is written with what the app showed', () => {
       write: false,
       note: '/about: left as it was, as the app went to /login when the build opened it',
     });
+  });
+
+  test('a page whose app had not started stays, and says so', () => {
+    const left = {
+      write: false,
+      note: '/about: left as it was, as the app had not started when the build read it: no mount() had run',
+    };
+    expect(verdict(snapshot({ started: false, shown: false, route: null }), '/about')).toEqual(left);
+    // Of a page that went elsewhere before its app started, that is what there is to know
+    expect(verdict(snapshot({ started: false, path: '/login', route: null }), '/about').note).toContain(
+      'went to /login',
+    );
   });
 
   test('the notFound or the error page at the route’s own path stays (a guard that said no)', () => {

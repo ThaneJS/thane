@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { minifyStylesheet } from '../../bundler.js';
 import { getContentType, resolveRequestPath } from '../../utils/index.js';
 import { findBrowser, launchBrowser, NO_BROWSER, NoAnswer, type Browser } from './browser.js';
-import { prerenderedPage, READ_PAGE, verdict, type Snapshot } from './page.js';
+import { HAS_STARTED, prerenderedPage, READ_PAGE, verdict, type Snapshot } from './page.js';
 
 /** One page of the build: a route without parameters, or the one page of an app without routes */
 export interface PrerenderPage {
@@ -46,6 +46,10 @@ export const FALLBACK_PAGE = '200.html';
 /** How long a page gets to come to rest, and how long without a request counts as rest */
 const SETTLE_TIMEOUT = 20_000;
 const QUIET = 300;
+
+/** How many times a page is opened when files of the site do not arrive, and how long it waits before each */
+const VISITS = 3;
+const VISIT_PAUSE = 500;
 
 /**
  * Run in each opened page, and in each of its workers, before its own scripts: what would reach a server past the
@@ -124,21 +128,31 @@ const serveFolder = async (distDir: string, base: string): Promise<{ origin: str
   };
 };
 
+/** What one visit of a page gave */
+interface Visit {
+  /** What was read, unless the page stopped answering */
+  snapshot?: Snapshot;
+  notes: string[];
+  /** The site's own files that did not arrive, each with the browser's error */
+  missing: Map<string, string>;
+}
+
 /** The workers of a page are attached to it, and wait before their first script until the build lets them go */
 const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
 
 /**
- * Opens one page in the browser, waits until it has come to rest, and reads it. A dialog the page opens is closed
- * at once. A page that stops answering the browser (a script that does not end, a request it waits for without
- * going on) gives no snapshot: it stays as the build wrote it, and a note says so.
+ * Opens one page in the browser, waits until its app has started and it has come to rest, and reads it. A dialog
+ * the page opens is closed at once. A page that stops answering the browser (a script that does not end, a request
+ * it waits for without going on) gives no snapshot: it stays as the build wrote it, and a note says so.
  */
 const readPage = async (
   browser: Browser,
   origin: string,
   path: string,
   isFile: (pathname: string) => boolean,
-  notes: string[],
-): Promise<Snapshot | undefined> => {
+): Promise<Visit> => {
+  const notes: string[] = [];
+  const missing = new Map<string, string>();
   const tab = await browser.newTab();
   try {
     /** The page's requests that have not ended, each with its address, but for those held without an answer */
@@ -149,6 +163,7 @@ const readPage = async (
     const workers = new Set<string>();
     const unanswered = new Set<string>();
     let loaded = false;
+    let threw = false;
     let lastChange = Date.now();
 
     tab.on('Page.loadEventFired', () => {
@@ -183,8 +198,31 @@ const readPage = async (
         })().catch(() => undefined);
       },
     );
-    tab.on('Network.loadingFailed', ended);
+    // The page counts as loaded without a file that did not arrive, be it the app's own script. A machine that has
+    // many pages open can fail so for a moment. What the page gave up itself, or may not load, is no such failure
+    tab.on(
+      'Network.loadingFailed',
+      (failure: {
+        requestId: string;
+        errorText: string;
+        canceled?: boolean;
+        blockedReason?: string;
+        corsErrorStatus?: unknown;
+      }) => {
+        const address = running.get(failure.requestId);
+        if (
+          address?.startsWith(origin + '/') &&
+          !failure.canceled &&
+          !failure.blockedReason &&
+          !failure.corsErrorStatus
+        ) {
+          missing.set(new URL(address).pathname, failure.errorText);
+        }
+        ended(failure);
+      },
+    );
     tab.on('Runtime.exceptionThrown', ({ exceptionDetails }: { exceptionDetails: any }) => {
+      threw = true;
       const text = exceptionDetails?.exception?.description ?? exceptionDetails?.text ?? 'an error';
       notes.push(`${path}: the page threw while the build had it open: ${String(text).split('\n')[0]}`);
     });
@@ -228,17 +266,33 @@ const readPage = async (
     await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: HELD_BACK });
     await tab.send('Page.navigate', { url: origin + path });
 
-    const started = Date.now();
-    while (!(loaded && running.size === 0 && Date.now() - lastChange >= QUIET)) {
+    const opened = Date.now();
+    /** The page came to rest before its app had started: once the app is there, the page has to rest again */
+    let early = false;
+    for (;;) {
       // The build has failed on another page, and closed the browser
       if (tab.lost) throw tab.lost;
-      if (Date.now() - started > SETTLE_TIMEOUT) {
+      if (loaded && running.size === 0 && Date.now() - lastChange >= QUIET) {
+        const { result } = await tab.send('Runtime.evaluate', { expression: HAS_STARTED, returnByValue: true });
+        if (result.value === true) {
+          if (!early) break;
+          early = false;
+          lastChange = Date.now();
+        } else {
+          early = true;
+          // Nothing is left to wait for: the script failed, or waits for an answer that no build gives
+          if (threw || missing.size > 0 || unanswered.size > 0) break;
+        }
+      }
+      if (Date.now() - opened > SETTLE_TIMEOUT) {
+        // An app that has not started is a note of its own (see verdict)
+        if (early) break;
         const waiting = [
           ...new Set([...running.values()].map((address) => address.replace(/^(data:[^;,]*).*$/s, '$1…'))),
         ];
         const named =
           waiting.length > 0 ? ` (${waiting.slice(0, 3).join(', ')}${waiting.length > 3 ? ', …' : ''})` : '';
-        notes.push(`${path}: still loading after ${SETTLE_TIMEOUT / 1000} s${named}, and written as it was then`);
+        notes.push(`${path}: still loading after ${SETTLE_TIMEOUT / 1000} s${named}, and read as it was then`);
         break;
       }
       await Bun.sleep(25);
@@ -249,19 +303,39 @@ const readPage = async (
       returnByValue: true,
     });
     if (exceptionDetails) throw new Error(`--prerender could not read ${path}: ${exceptionDetails.text}`);
+    const snapshot = JSON.parse(result.value as string) as Snapshot;
     if (unanswered.size > 0) {
-      notes.push(`${path}: written while it waits for ${[...unanswered].sort().join(', ')} (a build asks no server)`);
+      const read = snapshot.started ? 'written' : 'read';
+      notes.push(`${path}: ${read} while it waits for ${[...unanswered].sort().join(', ')} (a build asks no server)`);
     }
-    return JSON.parse(result.value as string) as Snapshot;
+    return { snapshot, notes, missing };
   } catch (error) {
     if (!(error instanceof NoAnswer)) throw error;
     notes.push(
       `${path}: left as it was, as the page stopped answering (${error.message}): a script that does not end, ` +
         `or one that waits for a request without going on`,
     );
-    return undefined;
+    return { notes, missing };
   } finally {
     await tab.close();
+  }
+};
+
+/**
+ * Reads a page (readPage), and opens it again when files of the site did not arrive: such a page may have no app, or
+ * its error page. Only the last visit counts. A file that is still missing then is named in a note.
+ */
+const visitPage = async (...page: Parameters<typeof readPage>): Promise<Visit> => {
+  const [, , path] = page;
+  for (let visit = 1; ; visit++) {
+    const result = await readPage(...page);
+    if (result.missing.size === 0) return result;
+    if (visit === VISITS) {
+      const files = [...result.missing].map(([file, error]) => `${file} (${error})`).join(', ');
+      result.notes.push(`${path}: opened ${VISITS} times, and did not get ${files}`);
+      return result;
+    }
+    await Bun.sleep(VISIT_PAUSE);
   }
 };
 
@@ -297,9 +371,9 @@ const inTurns = async <T, R>(
 
 /**
  * Writes each page of the build with the content the app shows on it. Every page is read before one is written,
- * so that each is opened as the build left it. A page the app left when it was opened (a guard, a redirect), or
- * on which it showed its notFound or error page, stays as it was (see verdict), and so does one without a
- * `<body>`. The plain page is kept as `200.html`, for a host to serve for the paths that have no page.
+ * so that each is opened as the build left it. A page the app left when it was opened (a guard, a redirect), did
+ * not start on, or showed its notFound or error page on, stays as it was (see verdict), and so does one without
+ * a `<body>`. The plain page is kept as `200.html`, for a host to serve for the paths that have no page.
  *
  * @throws when the machine has no browser, or the browser cannot be started
  */
@@ -312,16 +386,16 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
   const plain = new Map(pages.map((page) => [page.file, readFileSync(join(distDir, page.file), 'utf8')]));
   const notes: string[] = [];
   const server = await serveFolder(distDir, options.base);
-  let snapshots: Array<Snapshot | undefined>;
+  let visits: Visit[];
   try {
     const browser = await launchBrowser(executable, server.origin);
     try {
       const isFile = (pathname: string): boolean => fileAt(distDir, options.base, pathname) !== undefined;
       // A page that fails the build ends the browser, and with it the reads of the others
-      snapshots = await inTurns(
+      visits = await inTurns(
         pages,
         4,
-        (page) => readPage(browser, server.origin, basePath + page.route, isFile, notes),
+        (page) => visitPage(browser, server.origin, basePath + page.route, isFile),
         () => void browser.close(),
       );
     } finally {
@@ -348,8 +422,9 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
   const written: string[] = [];
   const keptStylesheets = new Set<string>();
   for (const [index, page] of pages.entries()) {
-    const snapshot = snapshots[index];
+    const { snapshot, notes: said } = visits[index]!;
     const path = basePath + page.route;
+    notes.push(...said);
     if (!snapshot) continue;
     const { write, note } = verdict(snapshot, path);
     if (note) notes.push(note);
