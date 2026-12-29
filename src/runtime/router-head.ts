@@ -185,6 +185,8 @@ export const headTagKey = (tag: HeadTag): string => {
   return key;
 };
 
+declare const __THANE_PRERENDER__: boolean | undefined;
+
 let _managed = new Map<string, Element>();
 
 /**
@@ -211,6 +213,10 @@ export const applyHead = (head: Head): void => {
   }
   for (const [key, el] of _managed) if (!next.has(key)) el.remove();
   _managed = next;
+  // The build's browser reads the tags from here (cli/prerender/page.ts), and writes them into the page's file
+  if (typeof __THANE_PRERENDER__ !== 'undefined' && __THANE_PRERENDER__) {
+    (document.documentElement as HTMLElement & { thaneHead?: readonly HeadTag[] }).thaneHead = head.tags;
+  }
 };
 
 const escapeAttribute = (value: string): string =>

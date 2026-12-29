@@ -29,6 +29,7 @@ import {
   metaProperty,
   resolveHead,
   type CustomMetaFields,
+  type Head,
   type HeadTag,
 } from '../../../runtime/router-head.js';
 import { attributesOf } from '../../utils/html-attributes.js';
@@ -605,16 +606,16 @@ const parseTag = (kind: 'meta' | 'link' | 'script', source: string, text = ''): 
 
 /**
  * `html` with the head of one page: its `<title>`, and its tags in place of any the head already has
- * with the same key (the same rule the router follows in the browser).
+ * with the same key (the same rule the router follows in the browser), and in place of those of `before`, the
+ * head the page was given earlier.
  */
-export const withHead = (html: string, head: { title: string | undefined; tags: HeadTag[] }): string => {
+export const withHead = (html: string, head: Head, before: readonly HeadTag[] = []): string => {
   const close = html.search(/<\/head>/i);
   if (close === -1) return html;
-  const keys = new Set(head.tags.map(headTagKey));
+  const keys = new Set([...before, ...head.tags].map(headTagKey));
   let start = html.search(/<head[\s>]/i);
   if (start === -1) start = 0;
-  let before = html.slice(0, close);
-  const region = before.slice(start);
+  const region = html.slice(start, close);
   const kept = region
     .replace(
       /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi,
@@ -625,10 +626,20 @@ export const withHead = (html: string, head: { title: string | undefined; tags: 
       keys.has(headTagKey(parseTag(kind.toLowerCase() as 'meta' | 'link', tag))) ? '' : tag,
     )
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, (tag) => (head.title === undefined ? tag : ''));
-  before = before.slice(0, start) + kept;
   const title = head.title === undefined ? '' : `<title>${escapeText(head.title)}</title>`;
-  return before + title + head.tags.map(headTagHtml).join('') + html.slice(close);
+  return html.slice(0, start) + kept + title + head.tags.map(headTagHtml).join('') + html.slice(close);
 };
+
+/** One page that a production build writes for a route */
+export interface RoutePage {
+  /** From the output folder: `about/index.html` */
+  file: string;
+  html: string;
+  /** The tags of its head that the route table gives */
+  tags: HeadTag[];
+  /** The source file its component is loaded from (see RouteTableHead) */
+  component: string | null;
+}
 
 /** What a file name cannot hold on every system a build runs on */
 const NO_FILE_NAME = /[\\*?"<>|\x00-\x1f]/;
@@ -642,19 +653,16 @@ const escapeText = (text: string): string => text.replace(/&/g, '&amp;').replace
  * with a segment `.` or `..`, which no address reaches and which would be written outside the output folder,
  * or with a character a file name cannot hold.
  */
-export const routePages = (
-  html: string,
-  table: RouteTableHead,
-): Array<{ file: string; html: string; component: string | null }> => {
+export const routePages = (html: string, table: RouteTableHead): RoutePage[] => {
   const custom = staticCustomFields(table.custom);
-  const pages: Array<{ file: string; html: string; component: string | null }> = [];
+  const pages: RoutePage[] = [];
   for (const route of table.routes) {
     if (route.path.includes(':') || !route.path.startsWith('/')) continue;
     if (route.path.split('/').some((segment) => segment === '.' || segment === '..' || NO_FILE_NAME.test(segment)))
       continue;
     const head = resolveHead(table.site as never, (route.meta ?? {}) as never, route.path, custom);
     const file = route.path === '/' ? 'index.html' : `${route.path.replace(/^\/+|\/+$/g, '')}/index.html`;
-    pages.push({ file, html: withHead(html, head), component: route.component });
+    pages.push({ file, html: withHead(html, head), tags: head.tags, component: route.component });
   }
   return pages;
 };

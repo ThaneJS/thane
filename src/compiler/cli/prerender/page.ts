@@ -6,6 +6,7 @@
 
 import { posix } from 'node:path';
 import { attributesOf, attributeValue } from '../../utils/html-attributes.js';
+import type { HeadTag } from '../../../runtime/router-head.js';
 
 /** What the build's browser read from one opened page */
 export interface Snapshot {
@@ -17,6 +18,13 @@ export interface Snapshot {
   attributes: Array<[name: string, value: string]>;
   /** The rules of the stylesheets the app adopted: its components' styles and its global styles */
   css: string;
+  /** `document.title` */
+  title: string;
+  /**
+   * The tags the router put into the head: the route's, and those `setMeta()` has set since. Null while it has put
+   * none there, and in an app without a router or without a head field but titles
+   */
+  tags: HeadTag[] | null;
   /**
    * The route whose page the app had mounted, as the router marks it on `<html data-thane-route>`: its pattern
    * (`/users/:id`), `notFound` or `error`, and `""` while no page is mounted yet. Null in an app without a
@@ -81,6 +89,8 @@ export const READ_PAGE = `(() => {
     css: [...document.adoptedStyleSheets]
       .map((sheet) => sheet.thaneCss ?? [...sheet.cssRules].map((rule) => rule.cssText).join('\\n'))
       .join('\\n'),
+    title: document.title,
+    tags: document.documentElement.thaneHead ?? null,
   });
 })()`;
 

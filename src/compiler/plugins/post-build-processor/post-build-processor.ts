@@ -114,7 +114,7 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
         for (const note of table.notes) logger.verbose(`[route-head] ${path.basename(table.file)}: ${note}`);
         for (const page of routePages(html, table)) {
           const pageHtml = withPreloads(page.html, page.component);
-          routes.push({ route: '/' + page.file.replace(/\/?index\.html$/, ''), file: page.file });
+          routes.push({ route: '/' + page.file.replace(/\/?index\.html$/, ''), file: page.file, tags: page.tags });
           if (page.file === 'index.html') {
             root = pageHtml;
             continue;

@@ -12,6 +12,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { minifyStylesheet } from '../../bundler.js';
+import type { HeadTag } from '../../../runtime/router-head.js';
+import { withHead } from '../../plugins/router-typegen/route-head.js';
 import { getContentType, resolveRequestPath } from '../../utils/index.js';
 import { findBrowser, launchBrowser, NO_BROWSER, NoAnswer, type Browser } from './browser.js';
 import { HAS_STARTED, prerenderedPage, READ_PAGE, verdict, type Snapshot } from './page.js';
@@ -22,6 +24,8 @@ export interface PrerenderPage {
   route: string;
   /** The page's file, from the output folder: `about/index.html` */
   file: string;
+  /** The tags the build wrote into the file's head, from what the route table says of the route */
+  tags?: readonly HeadTag[] | undefined;
 }
 
 export interface PrerenderOptions {
@@ -429,7 +433,10 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
     const { write, note } = verdict(snapshot, path);
     if (note) notes.push(note);
     if (!write) continue;
-    const result = prerenderedPage(plain.get(page.file)!, snapshot, path, read);
+    // The head the page has with the app on it: a title from loaded data is not in the route table
+    const head = { title: snapshot.title || undefined, tags: snapshot.tags ?? [...(page.tags ?? [])] };
+    const html = withHead(plain.get(page.file)!, head, page.tags);
+    const result = prerenderedPage(html, snapshot, path, read);
     if (!result) {
       notes.push(`${path}: left as it was, as its page has no <head> and <body> to write the content into`);
       continue;

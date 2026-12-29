@@ -25,6 +25,8 @@ const snapshot = (over: Partial<Snapshot> = {}): Snapshot => ({
   body: '<p>Before</p><!--thane-prerender--><h1>About</h1>',
   attributes: [['class', 'own shell']],
   css: '.shell h1{color:red}',
+  title: 'About',
+  tags: null,
   route: '/about',
   started: true,
   shown: true,
