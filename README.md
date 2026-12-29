@@ -37,7 +37,7 @@ A note marks, for example, an app that changes the DOM by hand, which is a frame
 Thane have one, and two of them are plain JavaScript.
 
 The same app is a download of **3.9 KB** in Thane and 51.4 KB in React, compressed. The entry measured is Thane 0.2.0,
-and 0.4 is level with it in speed.
+and 0.5 is level with it in speed.
 
 **→ [Every operation, and how it is measured](https://thanejs.dev/benchmarks/js-framework-benchmark)** · [the latest results](https://krausest.github.io/js-framework-benchmark/current.html)
 

@@ -5,9 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-29
 
-Files are named for what they hold, and the folder says what kind of thing that is: `components/Button.ts`, where it was `button.component.ts`. An app keeps the names it has: the build does not look at them.
+Files are named for what they hold, and the folder says what kind of thing that is: `components/Button.ts`, where it was `button.component.ts`. An app keeps the names it has: the build does not look at them. And a prerendered page always has its app's content, or the build says that it has not.
 
 ### Breaking
 
