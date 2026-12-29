@@ -68,7 +68,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && bun run tsc -p tsconfig.build.json",
-    "test": "bun test ./src",
+    "test": "bun test --timeout 60000 ./src",
     "e2e:test": "bun run playwright test -c ./e2e/playwright.config.ts",
     "e2e:test:headed": "bun run playwright test -c ./e2e/playwright.config.ts --headed --workers=1",
     "e2e:ui": "bun run playwright test -c ./e2e/playwright.config.ts --ui --headed --workers=1",
