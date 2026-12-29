@@ -153,13 +153,15 @@ const endWithBuild = (started: Omit<Started, 'release'>): Started => {
 };
 
 /** The browser's DevTools address, which it writes into its profile folder once it listens */
-const devToolsAddress = async (profile: string, gone: () => boolean): Promise<string | null> => {
+export const devToolsAddress = async (profile: string, gone: () => boolean): Promise<string | null> => {
   const file = join(profile, 'DevToolsActivePort');
   for (let waited = 0; waited < START_TIMEOUT; waited += 50) {
     if (gone()) return null;
-    if (existsSync(file)) {
+    try {
       const [port, path] = readFileSync(file, 'utf8').split('\n');
       if (port && path) return `ws://127.0.0.1:${port.trim()}${path.trim()}`;
+    } catch {
+      /* not there yet, or, on Windows, there and still held by the browser that writes it */
     }
     await Bun.sleep(50);
   }

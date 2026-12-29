@@ -231,7 +231,8 @@ mount(Shell, { routes: Routes });
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    rmSync(temp, { recursive: true, force: true });
+    // Windows frees a folder a moment after the browser that used it has ended
+    rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     await removeTempProject(project);
   }
 };

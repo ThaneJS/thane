@@ -4,11 +4,11 @@
  * machine's browser, and are skipped where there is none.
  */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { findBrowser, launchBrowser } from './browser.js';
+import { devToolsAddress, findBrowser, launchBrowser } from './browser.js';
 
 /** Runs `run` with the system's temporary folder one of its own, and gives what is left in it afterwards */
 const leftIn = async (run: () => Promise<void>): Promise<string[]> => {
@@ -26,6 +26,28 @@ const leftIn = async (run: () => Promise<void>): Promise<string[]> => {
     rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 };
+
+describe('the address a browser writes into its profile', () => {
+  test('is waited for while the file is there and cannot be read, as on Windows, where the browser still holds it', async () => {
+    const profile = mkdtempSync(join(tmpdir(), 'thane-prerender-test-'));
+    const file = join(profile, 'DevToolsActivePort');
+    try {
+      // A folder of that name: it is there, and reading it fails on every system
+      mkdirSync(file);
+      const address = devToolsAddress(profile, () => false);
+      await Bun.sleep(120);
+      rmdirSync(file);
+      writeFileSync(file, '9222\n/devtools/browser/1');
+      expect(await address).toBe('ws://127.0.0.1:9222/devtools/browser/1');
+    } finally {
+      rmSync(profile, { recursive: true, force: true });
+    }
+  });
+
+  test('is not waited for when the browser has ended', async () => {
+    expect(await devToolsAddress(join(tmpdir(), 'thane-no-such-profile'), () => true)).toBeNull();
+  });
+});
 
 describe.skipIf(!findBrowser())('the browser of a prerender', () => {
   test('reaches the server of its build, and no other one on this machine', async () => {
