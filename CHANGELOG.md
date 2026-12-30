@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-30
+
+A site whose pages are texts needs no tools of its own: Markdown files are pages, checked like code, and a build writes them for readers, crawlers and agents. An app of 0.5 stays as it is, unless a route has a field that no route has.
 
 ### Added
 
