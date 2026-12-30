@@ -13,8 +13,8 @@ import { startRun } from './shared.js';
 export interface RunResult {
   /** The build file and every module of the project it reaches: `thane dev` runs it again when one changes */
   modules: string[];
-  /** The patterns it gave `filesIn()` */
-  patterns: string[];
+  /** The patterns it gave `filesIn()`, each with the files it found */
+  patterns: ReadonlyMap<string, readonly string[]>;
   /** What it says. Without one the file has thrown, and the error is printed, or `problem` says what is wrong */
   build?: {
     pages: Record<string, Record<string, string>[]>;
@@ -121,7 +121,7 @@ const [file, output] = process.argv.slice(2) as [string, string];
 // The build ended, and with it what this is for
 process.on('disconnect', () => process.exit(1));
 
-const run = startRun({ patterns: [], output });
+const run = startRun({ patterns: new Map(), output });
 const modules = modulesOf(file);
 let result: Pick<RunResult, 'build' | 'problem' | 'thrown'> = {};
 try {

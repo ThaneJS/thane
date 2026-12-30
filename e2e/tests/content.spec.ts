@@ -374,6 +374,21 @@ test('thane dev shows a changed text, says what is wrong with it, and answers an
     await expect(page.locator('tbody tr')).toHaveCount(2);
     writeFileSync(resolve(app, 'prices.json'), '{ "Sencha": 12, "Oolong": 18, "Matcha": 30 }');
     await expect(page.locator('tbody tr')).toHaveCount(3, { timeout: 15_000 });
+
+    // One that the build file reads itself is built once for a change, as the build file has made it
+    const buildFile = readFileSync(resolve(app, 'build.ts'), 'utf8');
+    const about = "'about.md': filesIn('content/about.md')[0]!.text.replace('tea', 'green tea'),";
+    writeFileSync(resolve(app, 'build.ts'), buildFile.replace('texts: {', `texts: { ${about}`));
+    await page.goto(address);
+    await expect(page.getByText('We drink green tea again.')).toBeVisible({ timeout: 15_000 });
+    const builds = (): number => output.split('TOTAL BUNDLE SIZE').length;
+    // Until it is still: a build that began while the file was written is followed by another
+    let before = 0;
+    await expect.poll(() => before === (before = builds()), { intervals: [1500] }).toBe(true);
+    change('We drink tea.', 'We drink old tea.');
+    await expect(page.getByText('We drink old green tea.')).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1500);
+    expect(builds()).toBe(before + 1);
   } finally {
     child.kill();
   }

@@ -1,8 +1,8 @@
 /** What the program that runs a build file (run.ts) shares with the module the file imports (index.ts) */
 
 export interface BuildRun {
-  /** Every pattern the build file has given `filesIn()` */
-  readonly patterns: string[];
+  /** Every pattern the build file has given `filesIn()`, with the files it found */
+  readonly patterns: Map<string, readonly string[]>;
   /** The output folder from the project's, with forward slashes, or '' when it lies outside */
   readonly output: string;
 }

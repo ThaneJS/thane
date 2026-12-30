@@ -56,8 +56,8 @@ export const filesIn = (pattern: string): TextFile[] => {
   // As the files are named, for a watch to compare the two
   pattern = pattern.replace(/^(\.\/)+/, '');
   const run = currentRun();
-  run?.patterns.push(pattern);
   const found = sourcesIn('.', pattern, run?.output ?? '');
+  run?.patterns.set(pattern, found);
   if (found.length === 0) throw new Error(`filesIn('${pattern}') found no file in ${resolve('.')}.`);
   return found.map((path) => ({ path, text: readFileSync(path, 'utf8') }));
 };

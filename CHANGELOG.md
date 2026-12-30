@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`thane build --prerender` opens more pages at once**: two for each core of the machine, from 4 to 16. A site of 202 pages takes 21.5 seconds where it took 35 on a machine with 16 cores, and 28 on one with 4; the pages are the same. The time that is left goes into opening windows, which a browser without windows does not: with `THANE_BROWSER` set to a `chrome-headless-shell`, which Chrome publishes for this, the same site takes 7 seconds.
+- **`thane dev` builds a large project again in half the time.** It kept the parsed form of 2,000 source files, so in a project with more of them every file was parsed again at each save, and a lint rule read a file anew for each call in it. In a project of 2,300 files a saved component is on the page after 2.9 seconds where it took 5.7. The build is the same.
 
 ## [0.5.0] - 2026-12-29
 

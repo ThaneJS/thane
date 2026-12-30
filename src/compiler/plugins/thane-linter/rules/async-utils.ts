@@ -392,26 +392,35 @@ const isExported = (name: ts.Identifier, sourceFile: ts.SourceFile): boolean => 
   );
 };
 
-/** The names of a file that read `name`, where no program says what each refers to: every other one of its text */
-export const namedInFile = (name: ts.Identifier, sourceFile: ts.SourceFile): ts.Identifier[] => {
-  const found: ts.Identifier[] = [];
+/** The names that each file reads, by their text and in their order: a rule asks for the uses of one after the other */
+const readNames = new WeakMap<ts.SourceFile, Map<string, ts.Identifier[]>>();
+
+const readNamesOf = (sourceFile: ts.SourceFile): Map<string, ts.Identifier[]> => {
+  let names = readNames.get(sourceFile);
+  if (names) return names;
+  names = new Map();
   const visit = (node: ts.Node): void => {
     if (
       ts.isIdentifier(node) &&
-      node !== name &&
-      node.text === name.text &&
       // A member of something else, and the name of a property, are not this name
       !isMemberName(node) &&
       !ts.isImportSpecifier(node.parent) &&
       !ts.isExportSpecifier(node.parent)
     ) {
-      found.push(node);
+      const same = names!.get(node.text);
+      if (same) same.push(node);
+      else names!.set(node.text, [node]);
     }
     node.forEachChild(visit);
   };
   visit(sourceFile);
-  return found;
+  readNames.set(sourceFile, names);
+  return names;
 };
+
+/** The names of a file that read `name`, where no program says what each refers to: every other one of its text */
+export const namedInFile = (name: ts.Identifier, sourceFile: ts.SourceFile): ts.Identifier[] =>
+  (readNamesOf(sourceFile).get(name.text) ?? []).filter((node) => node !== name);
 
 /** The name of the function, or of the `computed()`, that `node` is worked out in: `const rows = () => …` */
 const derivedAround = (node: ts.Node): ts.Identifier | undefined => {

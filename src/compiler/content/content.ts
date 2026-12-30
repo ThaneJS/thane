@@ -28,7 +28,7 @@ import {
   type Rendered,
   type Size,
 } from './render.js';
-import type { WrittenAddress } from './scan.js';
+import type { Scan, WrittenAddress } from './scan.js';
 
 /** Where a link of a text leads */
 type Target =
@@ -137,6 +137,9 @@ const readApp = async (
   const tables = usesContent ? await Promise.all(files.map((file) => readRouteTableHeads(file, resolver))) : [];
   return { usesContent, tables: tables.flat(), appFiles: new Set(files.map((file) => canonicalName(resolve(file)))) };
 };
+
+/** The body of each text, with what it was made from besides the text: its links, its title and the sizes of the images */
+const bodies = new WeakMap<Scan, { from: string; rendered: Rendered }>();
 
 const readContent = async (options: ContentOptions): Promise<Content | null> => {
   const { projectRoot, entryPoints, isProd, base, copied, made, given } = options;
@@ -334,12 +337,21 @@ const readContent = async (options: ContentOptions): Promise<Content | null> => 
   }
 
   // ── The bodies, and then the ids that links name in them ──
+  const allSizes = JSON.stringify([...sizes]);
   for (const article of built) {
     const { text, from, scan, heading, targets } = article;
     const edits = [...targets].flatMap(([link, target]) =>
       target.to === 'elsewhere' ? [] : [addressEdit(link, addressIn(target, article))],
     );
-    article.rendered = render(text, from, scan, { edits: heading ? [...edits, heading] : edits, sizes });
+    if (heading) edits.push(heading);
+    // A rebuild reads each text as it was found before (articles.ts), and with it its scan
+    const madeFrom = JSON.stringify(edits) + allSizes;
+    let made = bodies.get(scan);
+    if (made?.from !== madeFrom) {
+      made = { from: madeFrom, rendered: render(text, from, scan, { edits, sizes }) };
+      bodies.set(scan, made);
+    }
+    article.rendered = made.rendered;
   }
   for (const article of built) {
     for (const [link, target] of article.targets) {

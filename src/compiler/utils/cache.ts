@@ -11,8 +11,11 @@ interface CachedFile {
   mtimeMs: number;
 }
 
-/** How many files are kept: past it, the one that was read the longest ago goes */
-const MAX_FILES = 2000;
+/**
+ * How many files are kept: past it, the one that was read the longest ago goes. It is more than a project has: a build
+ * reads its files in the same order each time, so with one file too many each is gone before it is read again.
+ */
+const MAX_FILES = 20_000;
 
 /**
  * Each project source as read and parsed once, while it is unchanged on disk. The build reads its files

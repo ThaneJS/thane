@@ -134,14 +134,14 @@ export const syncProjectTypes = async (
   refuseLinks(projectRoot, path.join(generatedRoot, GENERATED_TYPES_DIR, GENERATED_ROUTER_DIR));
   const stale = new Set(await collectFilesRecursively(generatedRoot, (fileName) => fileName.endsWith('.d.ts')));
 
-  /** The folder of the tsconfig.json that owns a file: the nearest, and none above the root */
-  const ownerOf = (file: string): string | undefined =>
-    upwards(path.dirname(path.resolve(file)))
-      .filter((folder) => isInside(projectRoot, folder))
-      .find((folder) => existsSync(path.join(folder, 'tsconfig.json')));
-  const owned = tsFiles.flatMap((file) => {
-    const owner = ownerOf(file);
-    return owner ? [{ file, owner }] : [];
+  /** The folder of the tsconfig.json that owns the files of a folder: the nearest, and none above the root */
+  const ownerOf = (folder: string): string | undefined =>
+    upwards(folder)
+      .filter((one) => isInside(projectRoot, one))
+      .find((one) => existsSync(path.join(one, 'tsconfig.json')));
+  const owned = [...Map.groupBy(tsFiles, (file) => path.dirname(path.resolve(file)))].flatMap(([folder, files]) => {
+    const owner = ownerOf(folder);
+    return owner ? files.map((file) => ({ file, owner })) : [];
   });
 
   for (const owner of new Set(owned.map((source) => source.owner))) {

@@ -2,7 +2,7 @@
  * An app's build file as a build uses it: found beside the entry, run in a Bun of its own (run.ts), and what it says
  * kept until something it was made from changes (`thane dev`, `thane serve`).
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { displayPath } from '../errors.js';
@@ -72,7 +72,11 @@ const runBuildFile = async (
   });
   const code = await child.exited;
   return (
-    result ?? { modules: [file], patterns: [], problem: `ended with the code ${code} before it said what to write.` }
+    result ?? {
+      modules: [file],
+      patterns: new Map(),
+      problem: `ended with the code ${code} before it said what to write.`,
+    }
   );
 };
 
@@ -95,11 +99,24 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
   const output = isInside(projectRoot, outDir) ? relative(projectRoot, resolve(outDir)).replaceAll('\\', '/') : '';
   let last: { file: string; output: Promise<BuildFileOutput> } | undefined;
   let watches: (() => void)[] = [];
+  /** What the watches are of, and the files that each pattern found in the last run */
+  let watched = '';
+  let found: RunResult['patterns'] = new Map();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
 
-  /** Files saved together are one change */
-  const changed = (): void => {
+  /** The files that have changed, as they were found then */
+  const states = new Map<string, string>();
+
+  /**
+   * What the last run said is out of date from the first event on: a text that a build file reads starts a build of its
+   * own. A save is several events, and files saved together are one change
+   */
+  const changed = (file: string): void => {
+    const stat = statSync(file, { throwIfNoEntry: false });
+    const state = `${stat?.mtimeMs}/${stat?.size}`;
+    if (states.get(file) === state) return;
+    states.set(file, state);
     last = undefined;
     clearTimeout(timer);
     timer = setTimeout(() => listener?.(said), 50);
@@ -108,31 +125,50 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
   const endWatches = (): void => {
     for (const end of watches) end();
     watches = [];
+    watched = '';
   };
 
   /** Watches what a run was made from: its modules, by their folders, and the folders its patterns look into */
-  const watch = ({ modules, patterns }: RunResult): void => {
-    endWatches();
+  const watch = ({ modules, patterns }: Pick<RunResult, 'modules' | 'patterns'>): void => {
     if (!options.watch || disposed) return;
-    for (const [folder, files] of Map.groupBy(modules, (module) => dirname(module))) {
-      const names = new Set(files.map((file) => basename(file)));
-      watches.push(watchFolder(folder, false, (name) => names.has(name) && changed()));
-    }
-    for (const pattern of new Set(patterns)) {
+    found = patterns;
+    const folders = Map.groupBy(modules, (module) => dirname(module));
+    const starts = [...patterns.keys()].map((pattern) => {
       // What stands in front of the pattern's first special character, up to a slash, is a folder
       const start = resolve(projectRoot, pattern.replace(/[*?[{!\\][^]*$/, '').replace(/[^/]*$/, ''));
       // One that is not there yet is seen from the nearest above it
-      const folder = upwards(start).find((one) => existsSync(one))!;
+      return { pattern, folder: upwards(start).find((one) => existsSync(one))! };
+    });
+    // The watches of the run before stay where it was made from the same, in the same folders: a folder that was put in
+    // the place of another is not watched by them
+    const which = [...folders.keys(), ...starts.map(({ folder }) => folder)].map((folder) => {
+      const stat = statSync(folder, { throwIfNoEntry: false });
+      return [folder, stat?.ino, stat?.birthtimeMs];
+    });
+    const now = JSON.stringify([modules, [...patterns.keys()], which]);
+    if (now === watched) return;
+    endWatches();
+    watched = now;
+    for (const [folder, files] of folders) {
+      const names = new Set(files.map((file) => basename(file)));
+      watches.push(watchFolder(folder, false, (name) => names.has(name) && changed(join(folder, name)), 0));
+    }
+    for (const { pattern, folder } of starts) {
       const glob = new Bun.Glob(pattern);
-      const found = sourcesIn(projectRoot, pattern, output).join();
+      const isAnother = (): boolean =>
+        sourcesIn(projectRoot, pattern, output).join() !== (found.get(pattern) ?? []).join();
       watches.push(
-        watchFolder(folder, true, (name) => {
-          const file = relative(projectRoot, join(folder, name)).replaceAll('\\', '/');
-          if (isNoSource(file, output)) return;
-          // A folder that is moved is one event, and none for each file in it
-          if (glob.match(file) || (!extname(name) && sourcesIn(projectRoot, pattern, output).join() !== found))
-            changed();
-        }),
+        watchFolder(
+          folder,
+          true,
+          (name) => {
+            const file = relative(projectRoot, join(folder, name)).replaceAll('\\', '/');
+            if (isNoSource(file, output)) return;
+            // A folder that is moved is one event, and none for each file in it
+            if (glob.match(file) || (!extname(name) && isAnother())) changed(join(folder, name));
+          },
+          0,
+        ),
       );
     }
   };
@@ -157,7 +193,7 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
         said = null;
         // One that is added later is run then
         if (watches.length === 0 && entryPoints[0])
-          watch({ modules: [resolve(dirname(entryPoints[0]), BUILD_FILE)], patterns: [] });
+          watch({ modules: [resolve(dirname(entryPoints[0]), BUILD_FILE)], patterns: new Map() });
         return null;
       }
       if (last?.file !== file) last = { file, output: outputOf(file) };

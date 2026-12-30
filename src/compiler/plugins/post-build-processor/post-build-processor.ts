@@ -44,6 +44,10 @@ import { FALLBACK_PAGE, prerender, type PrerenderPage, type PrerenderResult } fr
 
 const NAME = PLUGIN_NAME.POST_BUILD;
 
+/** Whether a file has the content it had: a build file makes its bytes anew with each run */
+const isSame = (before: string | Uint8Array | undefined, now: string | Uint8Array): boolean =>
+  before === now || (before instanceof Uint8Array && now instanceof Uint8Array && Buffer.compare(before, now) === 0);
+
 export interface PostBuildOptions extends BuildConfig {
   buildContext: BuildContext;
   /**
@@ -91,10 +95,17 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
   let namedFor: BuildFileOutput | null = null;
 
   /** The app's `src/build.ts`. In an app that is served, a change to what it was made from writes the pages again */
+  let disposed = false;
   const buildFile =
     buildContext.buildFile ??
     createBuildFileReader({ entryPoints: config.entryPoints, projectRoot, outDir, watch: serve });
+  /** The build that runs, or the last one: its end, and what the build file said when it began (an error, if it failed) */
+  let latest: { ended: Promise<void>; end: () => void; said: Promise<unknown> } | undefined;
   buildFile.onChange(async (before) => {
+    // A text that the build file reads is the app's too: its change has started a build, which has asked the build file
+    const said: unknown = await buildFile.read().catch((error: unknown) => error);
+    await latest?.ended;
+    if (disposed || (latest && (await latest.said) === said)) return;
     // Its texts are the app's, with their components and their types: they are built, and what is wrong with it is said
     // by that build. In an app that shows none, only its pages and its files are written again
     const shown = await buildContext.content?.read();
@@ -147,7 +158,7 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
 
   /** Writes the files that are not what the last build wrote, removes the ones that are gone, and names what it wrote */
   const writeFiles = async (files: SiteFiles): Promise<string[]> => {
-    const changed = [...files].filter(([name, content]) => writtenFiles.get(name) !== content);
+    const changed = [...files].filter(([name, content]) => !isSame(writtenFiles.get(name), content));
     await Promise.all(changed.map(([name, content]) => writeOutput(name, content)));
     for (const name of writtenFiles.keys()) {
       if (!files.has(name)) await fs.promises.rm(path.join(outDir, name), { force: true });
@@ -180,15 +191,24 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
     }
     const values = { ...given };
     const heads = new Map<string, Record<string, unknown>>();
+    /** Two pages of one route, by the values of its parameters */
+    const keyOf = (names: readonly string[], page: Readonly<Record<string, string>>): string =>
+      JSON.stringify(names.map((name) => page[name]));
+    const taken = new Map<string, Set<string>>();
     for (const article of content?.articles ?? []) {
       const { path: address, pattern } = article;
       heads.set(address, articleHead(recordOf(article)));
       if (!pattern || !hasParameters(pattern)) continue;
       const own = paramsAt(pattern, address);
-      const others = values[pattern] ?? [];
-      if (!others.some((other) => Object.keys(own).every((name) => other[name] === own[name]))) {
-        values[pattern] = [...others, own];
+      const names = Object.keys(own);
+      let others = taken.get(pattern);
+      if (!others) {
+        values[pattern] = [...(values[pattern] ?? [])];
+        taken.set(pattern, (others = new Set(values[pattern].map((page) => keyOf(names, page)))));
       }
+      const key = keyOf(names, own);
+      if (!others.has(key)) values[pattern]!.push(own);
+      others.add(key);
     }
     withoutPages = patterns.filter((pattern) => !values[pattern]?.length);
     return { pages: tables.flatMap((table) => routePages(html, table, values, heads)), tables };
@@ -435,7 +455,6 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
 
   /** Writes the pages of the last build again, one time after the other, and has the open ones follow */
   let rewriting: Promise<void> = Promise.resolve();
-  let disposed = false;
   const rewritePages = (why: string): void => {
     rewriting = rewriting.then(async () => {
       // Without a build that succeeded there is no page to write: the next one that does writes them
@@ -470,6 +489,8 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
       let emptiedOnce = false;
 
       build.onStart(async () => {
+        const { promise: ended, resolve: end } = Promise.withResolvers<void>();
+        latest = { ended, end, said: buildFile.read().catch((error: unknown) => error) };
         // A folder that is served is emptied once: it holds the last build that succeeded until the next one has.
         // The bundler takes away the scripts that a later build does not write, and writePages the pages
         if (!serve || !emptiedOnce) await prepareOutDir();
@@ -478,7 +499,7 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
         await fs.promises.mkdir(path.resolve(outDir), { recursive: true });
       });
 
-      build.onEnd(async ({ metafile }) => {
+      const onEnd = async (metafile: Metafile | undefined): Promise<void> => {
         // The copies first, and none over a script: a file the build writes (index.html, a bundle, a route's page) wins
         if (metafile) builtOutputs = metafile.outputs;
         await copyFolders();
@@ -511,7 +532,8 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
             watchFileForChanges(inputHTMLFilePath, () => rewritePages('index.html changed')),
           );
         }
-      });
+      };
+      build.onEnd(({ metafile }) => onEnd(metafile).finally(latest?.end));
 
       build.onDispose(() => {
         disposed = true;
