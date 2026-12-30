@@ -90,14 +90,18 @@ export const ComponentPrecompilerPlugin = (
     });
     let scanned = false;
 
-    // The component that declares each selector in this build. Two components with one selector would share
-    // their host class, its styles and its hot swaps: the build fails (THANE013).
-    let selectorOwners = new Map<string, { name: string; file: string }>();
+    // The components that declare each selector in this build: one, but for entries that are apps of their own. Two
+    // components with one selector would share their host class, its styles and its hot swaps: the build fails (THANE013).
+    let selectorOwners = new Map<string, { name: string; file: string }[]>();
     const checkSharedSelectors = (sourceFile: ts.SourceFile, file: string): void => {
       for (const { name, selector, call } of findComponentDeclarations(sourceFile)) {
-        const owner = selectorOwners.get(selector);
-        if (!owner) selectorOwners.set(selector, { name, file });
-        if (!owner || (owner.name === name && owner.file === file)) continue;
+        const owners = selectorOwners.get(selector) ?? [];
+        if (owners.some((one) => one.name === name && one.file === file)) continue;
+        const owner = owners.find((one) => !ctx?.areApart?.(one.file, file));
+        if (!owner) {
+          selectorOwners.set(selector, [...owners, { name, file }]);
+          continue;
+        }
         throw new TemplateError(
           ErrorCode.SHARED_SELECTOR,
           `\`${name}\` has the selector \`${selector}\`, and so does \`${owner.name}\` in ${displayPath(owner.file)}: they would share a host class and its styles.`,

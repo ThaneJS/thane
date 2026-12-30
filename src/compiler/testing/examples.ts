@@ -10,10 +10,9 @@
  *
  * A page can also be one app, a file to a block (the guide for agents, AGENTS.md): `filesOfApp` reads it.
  */
-import { basename } from 'node:path';
-import { formatDiagnostics, runCheck } from '../cli/check.js';
-import type { BuildConfig } from '../cli/types.js';
-import { createTempProject, createTestBuildConfig, removeTempProject } from './build-project.js';
+import { checkFiles as check, type CheckOptions } from '../check/index.js';
+import { formatDiagnostics } from '../cli/check.js';
+import { TEST_TSCONFIG } from './build-project.js';
 
 export interface PageExample {
   /** The id of the rule the example is under (`SG-2`), or null outside every rule */
@@ -132,22 +131,9 @@ export const filesOfApp = (text: string): Record<string, string> => {
  * files named from the project's root (`src/main.ts:6:3 - error THANE417: …`). An empty string when the
  * example passes with nothing to report. `config` is what the project's thane.config.json would set.
  */
-export const checkExample = (code: string, config: Partial<BuildConfig> = {}): Promise<string> =>
-  checkFiles(filesOfExample(code), config);
+export const checkExample = (code: string, options?: CheckOptions): Promise<string> =>
+  checkFiles(filesOfExample(code), options);
 
 /** What the build prints for a project of these files (`src/main.ts` is its entry), as `checkExample` gives it. */
-export const checkFiles = async (files: Record<string, string>, config: Partial<BuildConfig> = {}): Promise<string> => {
-  const { 'src/main.ts': entry, ...others } = files;
-  if (entry === undefined) throw new Error('The files have no src/main.ts, the entry');
-  const project = await createTempProject(entry, others);
-  const saved = { log: console.log, info: console.info, warn: console.warn, error: console.error };
-  console.log = console.info = console.warn = console.error = () => {};
-  try {
-    const found = await runCheck(createTestBuildConfig(project, { strictTypeCheck: true, ...config }));
-    const printed = formatDiagnostics(found).join('\n');
-    return printed.replaceAll(`${basename(project.root)}/`, '');
-  } finally {
-    Object.assign(console, saved);
-    await removeTempProject(project);
-  }
-};
+export const checkFiles = async (files: Record<string, string>, options?: CheckOptions): Promise<string> =>
+  formatDiagnostics(await check({ 'tsconfig.json': TEST_TSCONFIG, ...files }, options)).join('\n');

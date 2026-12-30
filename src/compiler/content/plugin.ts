@@ -32,8 +32,9 @@ export const ContentPlugin = (source: ContentSource, options: { context: BuildCo
       if (!content) return undefined;
       logger.diagnostics(content.problems);
       // A check shows them with the rest, and goes on to the files of the app
-      if (content.problems.length === 0 || options.context.keepGoing) return undefined;
-      return { errors: content.problems.map(toBuildMessage) };
+      if (options.context.keepGoing) return undefined;
+      const { failure, problems } = content;
+      return { errors: [...(failure ? [{ text: failure.message }] : []), ...problems.map(toBuildMessage)] };
     });
     build.onLoad({ filter: COMPONENTS_MODULE }, async () => {
       const content = await source.read();

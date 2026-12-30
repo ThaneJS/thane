@@ -62,6 +62,8 @@ declare const __THANE_LINKS__: boolean | undefined;
  * writing search values into a path are then left out.
  */
 declare const __THANE_SEARCH__: boolean | undefined;
+/** False in a production build of an app without a route for a whole folder of addresses (`/docs/*`) */
+declare const __THANE_FOLDERS__: boolean | undefined;
 /**
  * False in a production build of an app that does not import `viewTransition`: the wait for a transition
  * before two pages are swapped is then left out.
@@ -99,20 +101,24 @@ declare global {
 /**
  * Converts a route pattern like `/users/:id/posts/:postId` into
  * a template literal type `/users/${string}/posts/${string}`.
- * Static routes like `/about` remain exact literal types.
+ * Static routes like `/about` remain exact literal types. `/docs/*` is `/docs` and every path below it.
  */
-export type RouteToPath<T extends string> = T extends `${infer Before}:${infer _Param}/${infer After}`
-  ? `${Before}${string}/${RouteToPath<After>}`
-  : T extends `${infer Before}:${infer _Param}`
-    ? `${Before}${string}`
-    : T;
+export type RouteToPath<T extends string> = T extends `${infer Folder}/*`
+  ? RouteToPath<Folder> | `${RouteToPath<Folder>}/${string}`
+  : T extends `${infer Before}:${infer _Param}/${infer After}`
+    ? `${Before}${string}/${RouteToPath<After>}`
+    : T extends `${infer Before}:${infer _Param}`
+      ? `${Before}${string}`
+      : T;
 
-/** Extracts all parameter names from all route patterns. */
-export type ExtractRouteParams<T extends string> = T extends `${string}:${infer Param}/${infer Rest}`
-  ? Param | ExtractRouteParams<Rest>
-  : T extends `${string}:${infer Param}`
-    ? Param
-    : never;
+/** Extracts all parameter names from all route patterns. The one of `/docs/*` is `*`. */
+export type ExtractRouteParams<T extends string> = T extends `${infer Folder}/*`
+  ? '*' | ExtractRouteParams<Folder>
+  : T extends `${string}:${infer Param}/${infer Rest}`
+    ? Param | ExtractRouteParams<Rest>
+    : T extends `${string}:${infer Param}`
+      ? Param
+      : never;
 
 /** Every generated route table's entry, as a union (never when there is none) */
 type RouteTableEntry = ThaneTypeRegistry.RouteTables[keyof ThaneTypeRegistry.RouteTables];
@@ -165,7 +171,8 @@ type RouteSearchInput<P extends string> = [RegisteredRoutePatterns] extends [nev
  */
 export type RoutePatternWithParams = [RegisteredRoutePatterns] extends [never]
   ? string
-  : Extract<RegisteredRoutePatterns, `${string}:${string}`> | Extract<SearchPatterns, RegisteredRoutePatterns>;
+  : | Extract<RegisteredRoutePatterns, `${string}:${string}` | `${string}/*`>
+    | Extract<SearchPatterns, RegisteredRoutePatterns>;
 
 /** A value for each of a pattern's parameters, `{ id: 7 }` for `/users/:id`, and any of its search values. */
 export type RouteParamValues<P extends string> = {
@@ -296,8 +303,8 @@ export interface RouterOptions<C extends CustomMetaFields = {}> {
 
 /**
  * A map of path patterns to Route objects.
- * Path params use `:param` syntax.  Root-level params (e.g. `/:slug`) are
- * forbidden — every route must start with a static segment.
+ * Path params use `:param` syntax, and `/docs/*` is `/docs` and every address below it that no other route has.
+ * Root-level params (e.g. `/:slug`) are forbidden — every route must start with a static segment.
  */
 export type RoutesMap<T extends string = string> = Record<T, Route>;
 
@@ -369,10 +376,19 @@ type ValidateRoutes<T, C extends CustomMetaFields> = {
       ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
       : K extends `/:${string}`
         ? never
-        : K extends `/${string}`
-          ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
-          : NoPath;
+        : [WrongStar<K>] extends [never]
+          ? K extends `/${string}`
+            ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
+            : NoPath
+          : WrongStar<K>;
 };
+
+/** What the type checker shows for a `*` that is not all of a pattern's last part, or that stands for every address */
+type WrongStar<K> = K extends `${infer Above}*${infer Below}`
+  ? [Above, Below] extends [`/${string}/`, '']
+    ? never
+    : "A '*' ends a route's path, after a folder: '/docs/*' is /docs and every address below it. An address that no route has shows 'notFound'."
+  : never;
 
 /** What the type checker shows for a key that is neither a path nor one of the three names */
 type NoPath =
@@ -528,7 +544,7 @@ export function defineRoutes<const T extends RoutesConfig, const C extends Custo
   // The types refuse a root-level parameter too. It would fail at the app's first start, so a built app has no check
   if (typeof __THANE_DEV__ === 'undefined' || __THANE_DEV__) {
     for (const key of Object.keys(routes)) {
-      if (/^\/:/.test(key)) {
+      if (/^\/[:*]/.test(key)) {
         throw new Error(
           `[thane-router] Root-level route parameter "${key}" is not allowed. ` +
             'Every route must begin with a static segment (e.g. "/users/:id" not "/:id").',
@@ -673,7 +689,7 @@ export const currentPath: ReadonlySignal<string> = _currentPath;
 /** A pattern for isActive(): a route's, or one ending in `/*`, for the route and every path below it */
 type ActivePattern = [RegisteredRoutePatterns] extends [never]
   ? string
-  : RegisteredRoutePatterns | `${RegisteredRoutePatterns}/*` | '/*';
+  : RegisteredRoutePatterns | `${Exclude<RegisteredRoutePatterns, `${string}/*`>}/*` | '/*';
 
 /** Whether a path has the segments of a pattern: its own as the address has them or as they read (`/über` is `/%C3%BCber` there) */
 const sameSegments = (parts: string[], segments: string[]): boolean =>
@@ -846,13 +862,18 @@ export const matchRoute = (pathname: string, routes: RoutesMap): MatchResult | n
   if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.slice(0, -1);
 
   // 1. Exact match (fastest path), but for an address that writes a pattern: `/users/:id` has the id `:id`
-  if (routes[pathname] && !pathname.includes('/:')) {
+  if (
+    routes[pathname] &&
+    !pathname.includes('/:') &&
+    !((typeof __THANE_FOLDERS__ === 'undefined' || __THANE_FOLDERS__) && pathname.endsWith('/*'))
+  ) {
     return { pattern: pathname, route: routes[pathname]!, params: {} };
   }
 
   // 2. Parameterised match (:param segments)
   const pathParts = pathname.split('/');
   for (const pattern of Object.keys(routes)) {
+    if ((typeof __THANE_FOLDERS__ === 'undefined' || __THANE_FOLDERS__) && pattern.endsWith('/*')) continue;
     const patternParts = pattern.split('/');
     if (patternParts.length !== pathParts.length || !sameSegments(patternParts, pathParts)) continue;
     const params: Record<string, string> = {};
@@ -860,6 +881,22 @@ export const matchRoute = (pathname: string, routes: RoutesMap): MatchResult | n
       if (part.startsWith(':')) params[part.slice(1)] = decodeParam(pathParts[i]!);
     });
     return { pattern, route: routes[pattern]!, params };
+  }
+
+  if (typeof __THANE_FOLDERS__ === 'undefined' || __THANE_FOLDERS__) {
+    // 3. The nearest folder that the address is in: `/docs/guide/*` before `/docs/*`
+    const depth = (pattern: string): number => pattern.split('/').length;
+    const [pattern] = Object.keys(routes)
+      .filter((pattern) => pattern.endsWith('/*') && matchesPath(pattern, pathname))
+      .sort((a, b) => depth(b) - depth(a));
+    if (pattern) {
+      const parts = pathname.split('/').map(decodeParam);
+      const params: Record<string, string> = { '*': parts.slice(depth(pattern) - 1).join('/') };
+      pattern.split('/').forEach((part, i) => {
+        if (part.startsWith(':')) params[part.slice(1)] = parts[i]!;
+      });
+      return { pattern, route: routes[pattern]!, params };
+    }
   }
 
   return null;
@@ -1102,11 +1139,22 @@ const fillParams = (pattern: string, params: Record<string, string | number | bo
     }
     return '/' + value;
   });
+  if ((typeof __THANE_FOLDERS__ === 'undefined' || __THANE_FOLDERS__) && path.endsWith('/*')) {
+    const below = String(params['*']);
+    // As above, for each part of it. Nothing is the folder's own address
+    if (/(?:^|\/)\.{0,2}(?:\/|$)/.test(below) && below !== '') {
+      throw new Error(
+        `[thane-router] The "*" of the route "${pattern}" is "${below}", with a part that is empty, "." or "..": such an address is another route's.`,
+      );
+    }
+    path = path.slice(0, -2) + (below && '/' + below.split('/').map(encodeURIComponent).join('/'));
+  }
   // The other values are search values, in the query: a flag that is on as the bare name, one that is off left out
   if (typeof __THANE_SEARCH__ === 'undefined' || __THANE_SEARCH__) {
     const query = new URLSearchParams();
     for (const key in params) {
       const value = params[key];
+      if ((typeof __THANE_FOLDERS__ === 'undefined' || __THANE_FOLDERS__) && key === '*') continue;
       if (!pattern.split('/').includes(':' + key) && value !== undefined && value !== null && value !== false) {
         query.append(key, value === true ? '' : String(value));
       }
@@ -1119,9 +1167,9 @@ const fillParams = (pattern: string, params: Record<string, string | number | bo
 
 /**
  * A route's path with its parameters filled in, each one URL-encoded: `href('/users/:id', { id: 7 })`
- * is `'/users/7'`. Values its `search` schema declares go into the query:
- * `href('/users/:id', { id: 7, tab: 'posts' })` is `'/users/7?tab=posts'`. The pattern, the parameters
- * and the search values are typed from the app's routes.
+ * is `'/users/7'`, and `href('/docs/*', { '*': 'guide/signals' })` is `'/docs/guide/signals'`. Values its
+ * `search` schema declares go into the query: `href('/users/:id', { id: 7, tab: 'posts' })` is
+ * `'/users/7?tab=posts'`. The pattern, the parameters and the search values are typed from the app's routes.
  */
 export const href = fillParams as <P extends RoutePatternWithParams>(
   pattern: P,

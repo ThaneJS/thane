@@ -104,6 +104,22 @@ test.describe('a page shows its text', () => {
     await expect(page.locator('body')).toHaveAttribute('data-counter-ended', /^[03]$/);
   });
 
+  test('one route shows the texts of a folder and of its folders, one that code made among the texts', async ({
+    page,
+  }) => {
+    await open(page, '/docs/guide/brewing/gongfu');
+    await expect(page.locator('h1').first()).toHaveText('Gongfu');
+    await page.locator('.own').getByRole('link', { name: 'leaves' }).click();
+    await expect(page).toHaveURL(/\/docs\/guide\/leaves$/);
+    await expect(page.locator('h1').first()).toHaveText('Leaves');
+    await page.goBack();
+    await page.locator('.own').getByRole('link', { name: 'prices' }).click();
+    await expect(page.locator('h1').first()).toHaveText('Prices');
+    await expect(page.locator('tbody tr')).toHaveText([/Sencha\s*12/, /Oolong\s*18/]);
+    await page.getByRole('link', { name: 'brew them' }).click();
+    await expect(page.locator('h1').first()).toHaveText('Gongfu');
+  });
+
   test('a page keeps its route when another text of the route is opened', async ({ page }) => {
     await open(page, '/blog');
     await page.getByRole('link', { name: 'The first cup' }).click();
@@ -136,7 +152,7 @@ test.describe('a page shows its text', () => {
 test.describe('lists', () => {
   test('a folder in its order, and a blog with the newest first', async ({ page }) => {
     await open(page, '/docs');
-    await expect(page.locator('.menu a')).toHaveText(['First steps', 'Leaves', 'Grüner Tee']);
+    await expect(page.locator('.menu a')).toHaveText(['First steps', 'Leaves', 'Grüner Tee', 'Prices', 'Gongfu']);
     await expect(page.locator('h1')).toHaveText('The documents');
     // A name with a space and a letter that an address escapes
     await page.getByRole('link', { name: 'Grüner Tee' }).click();
@@ -213,6 +229,7 @@ test.describe('a reader without scripts', () => {
     expect(list).toContain('- [First steps](https://tea.example/docs/first-steps.md): Make your first cup');
     expect(await (await request.get('/llms-full.txt')).text()).toContain('Two minutes. Back to the');
     expect(await (await request.get('/feed.xml')).text()).toContain('<link>https://tea.example/blog/first-cup</link>');
+    expect(list).toContain('- [Prices](https://tea.example/docs/prices.md)');
     if (!isDevelopment()) expect(list).not.toContain('unfinished');
     expect(await (await request.get('/docs/Gr%C3%BCner%20Tee.md')).text()).toContain('Zwei Minuten.');
 
@@ -330,6 +347,12 @@ test('thane dev shows a changed text, says what is wrong with it, and answers an
     await expect.poll(() => output, { timeout: 15_000 }).toContain('THANE442');
     change('We drink tea.', 'We drink tea again.');
     await expect(page.getByText('We drink tea again.')).toBeVisible({ timeout: 15_000 });
+
+    // A text that the build file makes follows what it was made from
+    await page.goto(`http://localhost:${port}/docs/prices`);
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+    writeFileSync(resolve(app, 'prices.json'), '{ "Sencha": 12, "Oolong": 18, "Matcha": 30 }');
+    await expect(page.locator('tbody tr')).toHaveCount(3, { timeout: 15_000 });
   } finally {
     child.kill();
   }

@@ -27,7 +27,7 @@ nothing to install or to configure.
    import { loadArticle } from 'thane/content';
 
    export const DocPage = definePage(
-     '/docs/:slug',
+     '/docs/*',
      loadArticle,
      ({ data }) => html`
        <h1>${data.title}</h1>
@@ -36,8 +36,8 @@ nothing to install or to configure.
    );
    ```
 
-3. **Give the page its route** in the route table, as for any page. One route shows every text of the folder, and an
-   address that no text has shows the `notFound` route:
+3. **Give the page its route** in the route table, as for any page. `/docs/*` is `/docs` and every address below it, so
+   one route shows every text of the folder and of its folders. An address that no text has shows the `notFound` route:
 
    ```ts
    // src/app/routes.ts
@@ -46,7 +46,7 @@ nothing to install or to configure.
 
    export default defineRoutes(
      {
-       '/docs/:slug': { component: () => import('./pages/Doc.js').then((m) => m.DocPage) },
+       '/docs/*': { component: () => import('./pages/Doc.js').then((m) => m.DocPage) },
        notFound: { component: NotFound },
      },
      { meta: { siteUrl: 'https://example.com' } },
@@ -56,13 +56,16 @@ nothing to install or to configure.
 `thane dev` shows a changed text at once. A production build writes a page for each text, so `src/build.ts` need not name
 them.
 
-| File                           | Address             |
-| ------------------------------ | ------------------- |
-| `content/index.md`             | `/`                 |
-| `content/about.md`             | `/about`            |
-| `content/docs/index.md`        | `/docs`             |
-| `content/docs/first-steps.md`  | `/docs/first-steps` |
-| `content/docs/guide/signals.md` | `/docs/guide/signals`, which the route `/docs/guide/:slug` or `/docs/:section/:slug` shows |
+| File                            | Address               |
+| ------------------------------- | --------------------- |
+| `content/index.md`              | `/`                   |
+| `content/about.md`              | `/about`              |
+| `content/docs/index.md`         | `/docs`               |
+| `content/docs/first-steps.md`   | `/docs/first-steps`   |
+| `content/docs/guide/signals.md` | `/docs/guide/signals` |
+
+A route that says more goes first: with `/docs` or `/docs/:slug` in the table too, those pages show what is theirs, and
+`/docs/*` the rest.
 
 ## Fields
 
@@ -155,6 +158,29 @@ export const BlogPage = definePage(
 Every article has its `headings` (`id`, `text`, `level`), for a list of its contents. A component takes a whole one as a
 prop, `ArticleText({ article: data })`, of the type `Article`.
 
+## Texts That Code Makes
+
+A page for each release, for each entry of a list, or from another site is a text like any other: `src/build.ts` gives it, by
+the place its file would have in `content/`.
+
+```ts
+// src/build.ts
+import { defineBuild, filesIn } from 'thane/build';
+
+const releases = JSON.parse(filesIn('releases.json')[0]!.text) as { version: string; notes: string }[];
+
+export default defineBuild({
+  texts: Object.fromEntries(
+    releases.map(({ version, notes }) => [`docs/releases/${version}.md`, `---\ntitle: Version ${version}\n---\n\n${notes}\n`]),
+  ),
+});
+```
+
+`docs/releases/2.0.md` is `/docs/releases/2.0`, is checked, listed and copied like the texts beside it, and other texts link to
+it by its file. A text with the name of a file that is there takes its place, so a build can also add to what is written:
+read the file with `filesIn('content/docs/*.md')`, and give it back changed. `thane dev` follows a change to the file it was made
+from.
+
 ## What the Build Checks
 
 A text fails the build, with its file and line, when it says something that is not so: a link to a text, a heading or an
@@ -205,5 +231,4 @@ them: `.callout`, `.callout-tip`, `.callout-title`; `figure.code`, `figcaption`,
 
 - A text runs no code: no expression in braces but JSON, no import. A component does that.
 - No footnotes, no search, and no translations.
-- Texts that come from somewhere else, a database or another site, are files that `src/build.ts` writes and a page loads
-  ([Build](getting-started.md#build)).
+- A text belongs to the build. One that a visitor writes, a comment or a post in a forum, is data of your server.

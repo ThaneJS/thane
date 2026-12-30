@@ -14,6 +14,7 @@
 import path from 'node:path';
 import * as ts from 'typescript/ast';
 import { FN, mentions, safeReadFile, sourceCache } from '../../utils/index.js';
+import { hasParameters } from '../../utils/route-patterns.js';
 import {
   collectModuleGraph,
   createModuleResolver,
@@ -675,9 +676,9 @@ export const routePages = (
   const pages: RoutePage[] = [];
   for (const { path: pattern, meta, component, open } of table.routes) {
     if (!pattern.startsWith('/')) continue;
-    if (pattern.split('/').some((segment) => segment === '.' || segment === '..' || NO_FILE_NAME.test(segment)))
-      continue;
-    const own: PageAddress[] = pattern.includes(':')
+    const named = pattern.replace(/\/\*$/, '').split('/');
+    if (named.some((segment) => segment === '.' || segment === '..' || NO_FILE_NAME.test(segment))) continue;
+    const own: PageAddress[] = hasParameters(pattern)
       ? (Object.hasOwn(values, pattern) ? values[pattern]! : []).map((params) => pageAddress(pattern, params))
       : [{ address: pattern, folder: pattern.replace(/^\/+|\/+$/g, '') }];
     for (const { address, folder } of own) {
@@ -744,6 +745,8 @@ export const routeTablesOf = async (
   usesGuards: boolean;
   usesLinks: boolean;
   usesSearch: boolean;
+  /** True when a route has a whole folder of addresses (`/docs/*`), or when that cannot be told */
+  usesFolders: boolean;
   /** True when a module imports `viewTransition`: the router then waits for a transition before a swap */
   usesTransitions: boolean;
   /**
@@ -781,6 +784,8 @@ export const routeTablesOf = async (
     usesGuards: unread || tables.some((table) => table.usesGuards),
     usesLinks,
     usesSearch: unread || tables.some((table) => table.usesSearch),
+    usesFolders:
+      unread || tables.some(({ complete, routes }) => !complete || routes.some(({ path }) => path.endsWith('/*'))),
     usesTransitions,
     usesLoading: unread || shows.some((what) => what !== 'none'),
     usesLoadingBar: unread || shows.includes('bar'),

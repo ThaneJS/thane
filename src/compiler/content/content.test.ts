@@ -1,6 +1,7 @@
 /** The texts of an app in a build of it: which files it writes, for whom, and what it says when something is wrong */
-import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { afterAll, describe, expect, spyOn, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runBuild } from '../cli/build.js';
 import { runCheck } from '../cli/check.js';
@@ -155,6 +156,93 @@ describe('a production build', () => {
   }, 30_000);
 });
 
+describe('the texts of the build file', () => {
+  const BUILD = (texts: string): Record<string, string> => ({
+    'src/build.ts': `import { defineBuild, filesIn } from 'thane/build';\nexport default defineBuild({ texts: { ${texts} } });\n`,
+  });
+  const MADE = "'docs/made.md': '---\\ntitle: Made\\ndate: 2026-02-03\\n---\\n\\n[One](one.md)\\n'";
+
+  test('are texts like any other: pages, links to and from them, copies, lists', async () => {
+    const { read, has } = await build({ ...BUILD(MADE), 'content/docs/to.md': '# To\n\n[Made](made.md)\n' });
+    expect(read('docs/made/index.html')).toContain('<title>Made | X</title>');
+    expect(read('docs/made/index.html')).toContain('<a href="/docs/one">One</a>');
+    expect(read('docs/to/index.html')).toContain('<a href="/docs/made">Made</a>');
+    expect(has('docs/made.md')).toBe(true);
+    expect(read('llms.txt')).toContain('/docs/made.md)');
+    expect(read('content/lists/docs.json')).toContain('"title":"Made"');
+  }, 60_000);
+
+  test('one takes the place of the file it was made from, and what is wrong is said at the line of that file', async () => {
+    const texts =
+      "...Object.fromEntries(filesIn('content/docs/one.md').map(({ text }) => ['docs/one.md', text.replace('First.', 'More.\\n\\nEven more.\\n')]))";
+    const app = { ...BUILD(texts), 'content/docs/one.md': '---\ntitle: One\n---\n\nFirst.\n\n[Gone](gone.md)\n' };
+    const project = await projectOf(app);
+    const all = await runCheck(createTestBuildConfig(project, { strictTypeCheck: true }));
+    expect(all.map(({ code, line, column }) => [code, line, column])).toEqual([['THANE442', 7, 8]]);
+    const { read } = await build({ ...app, 'content/docs/one.md': '---\ntitle: One\n---\n\nFirst.\n' });
+    expect(read('docs/one/index.html')).toContain('Even more.');
+  }, 60_000);
+
+  test('are known to a check, with their fields', async () => {
+    const template = '<p>${data.date.length}</p>';
+    const pages = PAGES.replace(page('/docs/:slug', 'DocPage'), page('/docs/:slug', 'DocPage', template));
+    expect((await found({ ...BUILD(MADE), 'src/pages.ts': pages })).join()).toContain(
+      "'data.date' is possibly 'undefined'",
+    );
+    expect(await found({ ...BUILD(MADE), 'content/docs/to.md': '# To\n\n[Made](made.md)\n' })).toEqual([]);
+  }, 60_000);
+
+  test('when it throws, that is said once, at its line, and no link to a text of it is called wrong', async () => {
+    const app = {
+      ...BUILD("'docs/made.md': filesIn('nothing/*.md')[0]!.text"),
+      'content/docs/to.md': '# To\n\n[Made](made.md)\n',
+    };
+    const project = await projectOf(app);
+    const all = await runCheck(createTestBuildConfig(project, { strictTypeCheck: true }));
+    expect(all.map(({ code, line }) => [code, line])).toEqual([['BUILD', 2]]);
+    expect(all[0]!.file).toEndWith('src/build.ts');
+    expect(all[0]!.message).toContain("src/build.ts threw an error: filesIn('nothing/*.md') found no file in");
+
+    const printed = spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(build(app)).rejects.toThrow();
+      const said = printed.mock.calls.join('\n');
+      expect(said.split('src/build.ts threw an error, which is printed above.')).toHaveLength(2);
+      expect(said).toContain('Build failed with 1 error.');
+    } finally {
+      printed.mockRestore();
+    }
+  }, 60_000);
+
+  test('a check runs the build file for its texts alone', async () => {
+    const written = join(tmpdir(), `thane-ran-${process.pid}`);
+    const run = (texts: string): Record<string, string> => ({
+      'src/build.ts': `import { writeFileSync } from 'node:fs';\nimport { defineBuild } from 'thane/build';\nwriteFileSync(${JSON.stringify(written)}, '');\nexport default defineBuild({ ${texts} });\n`,
+      'src/node.d.ts': "declare module 'node:fs' { export const writeFileSync: (file: string, text: string) => void }",
+    });
+    try {
+      expect(await found(run(''))).toEqual([]);
+      expect(existsSync(written)).toBe(false);
+      expect(await found(run(`texts: { ${MADE} }`))).toEqual([]);
+      expect(existsSync(written)).toBe(true);
+    } finally {
+      rmSync(written, { force: true });
+    }
+  }, 60_000);
+
+  test.each([
+    ["'/docs/a.md': '# A'", "texts['/docs/a.md'] is no file of the content folder: name it as 'docs/start.md'."],
+    ["'docs/../a.md': '# A'", "texts['docs/../a.md'] is no file of the content folder"],
+    ["'docs/a.md': { text: 'A' } as never", "texts['docs/a.md'] is an object: a text is its Markdown."],
+  ])(
+    '%s is refused',
+    async (texts, message) => {
+      expect((await found(BUILD(texts))).join()).toContain(message);
+    },
+    60_000,
+  );
+});
+
 describe('a check', () => {
   test('finds nothing wrong in the app', async () => {
     expect(await found()).toEqual([]);
@@ -176,6 +264,21 @@ describe('a check', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('"/dosc"');
   }, 30_000);
+
+  test('takes one route for a whole tree of folders', async () => {
+    const more = {
+      'content/docs/index.md': '# All\n\n[Deep](guide/deep.md)\n',
+      'content/docs/guide/deep.md': '---\ntitle: Deep\nlevel: 3\n---\n\n[Up](../one.md), [All](../index.md)\n',
+    };
+    const table = routes('{}').replaceAll('/docs/:slug', '/docs/*');
+    const pages = PAGES.replaceAll('/docs/:slug', '/docs/*');
+    expect(await found({ ...more, 'src/routes.ts': table, 'src/pages.ts': pages })).toEqual([]);
+    const { has, read } = await build({ ...more, 'src/routes.ts': table, 'src/pages.ts': pages });
+    expect(
+      ['docs/index.html', 'docs/guide/deep/index.html', 'docs/one/index.html'].filter((file) => !has(file)),
+    ).toEqual([]);
+    expect(read('docs/guide/deep/index.html')).toContain('<a href="/docs/one">Up</a>, <a href="/docs">All</a>');
+  }, 60_000);
 
   test('says which route a text needs', async () => {
     const messages = await found({ 'content/blog/first.md': '# First\n' });

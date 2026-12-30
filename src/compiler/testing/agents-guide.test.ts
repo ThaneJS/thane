@@ -242,6 +242,6 @@ describe('a page that is one app', () => {
     });
     expect(await checkFiles(app('count()'))).toBe('');
     expect(await checkFiles(app('count'))).toStartWith('src/main.ts:4:52 - error THANE414: ');
-    expect(checkFiles({ 'src/app/store.ts': '' })).rejects.toThrow('The files have no src/main.ts, the entry');
+    expect(checkFiles({ 'src/app/store.ts': '' })).rejects.toThrow("The files have no 'src/main.ts'");
   }, 60_000);
 });

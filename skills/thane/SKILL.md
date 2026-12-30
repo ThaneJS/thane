@@ -176,7 +176,7 @@ export default defineRoutes(
       search: { q: searchString(''), sort: searchString('name') },
     },
     '/users/:id': { component: () => import('./pages/Users.js').then((m) => m.UserPage) },
-    '/docs/:slug': { component: () => import('./pages/Doc.js').then((m) => m.DocPage) },
+    '/docs/*': { component: () => import('./pages/Doc.js').then((m) => m.DocPage) },
     '/all': { redirectTo: '/' },
     notFound: { component: NotFound },
     error: { component: Failed }, // a page that did not load
@@ -246,13 +246,13 @@ export const UserPage = definePage(
 import { definePage, html } from 'thane';
 import { loadArticle } from 'thane/content';
 
-export const DocPage = definePage('/docs/:slug', loadArticle, ({ data }) => html`<h1>${data.title}</h1>${data.body}`);
+export const DocPage = definePage('/docs/*', loadArticle, ({ data }) => html`<h1>${data.title}</h1>${data.body}`);
 ```
 
 That page's text is Markdown: `content/docs/start.md` is `/docs/start` (`index.md`: `/docs`). Its front matter
 (`title`, `description`, `date`, `order`, `draft`, your own) fills the head and is typed in `data`;
 `listArticles('/docs')` lists them. A link is `[Next](next.md#install)`, a component `<Chart year={2026} />`. The build
-writes `.md` copies, `llms.txt` and a feed.
+writes `.md` copies, `llms.txt`, a feed.
 
 ```ts
 // app/pages/Todo.ts
@@ -377,8 +377,9 @@ public/        copied to the site's root: public/favicon.svg is /favicon.svg
 - `thane serve --prod` builds and serves it, with `index.html` for an unknown path. As `npm start`: `THANE_API_URL=$API_URL thane serve --prod --port $PORT`.
 - `thane --help` lists the options, which `thane.config.json` takes too.
 
-**An app needs no server.** `dist/` is files: put it on any static host, with `index.html` for a path without a file. `thane build --prod --prerender`
-also writes what each page shows into its HTML. `src/build.ts` gives a route with parameters its pages, and writes files:
+**An app needs no server.** Put `dist/` on any static host, with `index.html` for a path without a file. `thane build --prod --prerender`
+also writes what each page shows into its HTML. `src/build.ts` gives a route with parameters its pages, writes files, and
+makes `texts` (`{ 'docs/made.md': markdown }`):
 
 ```ts
 // build.ts

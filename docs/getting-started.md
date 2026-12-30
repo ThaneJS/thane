@@ -214,7 +214,8 @@ export const PersonPage = definePage(
 ## Texts
 
 Documentation, a blog or an about page is Markdown in `content/`, beside `src/`. The file's place is its address:
-`content/docs/first-steps.md` is `/docs/first-steps`. One page shows all of a folder's texts:
+`content/docs/first-steps.md` is `/docs/first-steps`. One page shows all of a folder's texts, as the route `/docs/*` is
+`/docs` and every address below it:
 
 ```typescript
 // src/app/pages/Doc.ts
@@ -222,7 +223,7 @@ import { definePage, html } from 'thane';
 import { loadArticle } from 'thane/content';
 
 export const DocPage = definePage(
-  '/docs/:slug',
+  '/docs/*',
   loadArticle,
   ({ data }) => html`
     <h1>${data.title}</h1>
@@ -246,6 +247,19 @@ It reports type errors, mistakes in state and templates, and links that no route
 write. `Check passed.` is the end of a run that found none. `thane dev` and `thane build` make the same checks, and
 an error stops the build.
 
+A tool that has code as text, the examples of a guide or what a coding agent has just written, checks it without a project:
+
+```js
+import { checkFiles } from 'thane/check';
+
+const found = await checkFiles({ 'src/main.ts': code });
+for (const { file, line, code, message, fix } of found) console.log(file, line, code, message, fix);
+```
+
+It gives what `thane check --json` prints, and an empty list for code that is right. With
+`{ entries: ['src/first.ts', 'src/second.ts'] }` each entry is an app of its own, which checks hundreds of examples in a
+second or two. It runs in Bun, inside a project that has Thane, and runs none of the code it is given.
+
 → [Every error, with its fix](https://thanejs.dev/errors), also in this repository: [Lint Rules](lint-rules.md)
 
 ## Build
@@ -259,7 +273,8 @@ bun run build
 the content of each page into its file.
 
 A route with parameters (`/people/:id`) has as many pages as its data. Which ones the build writes, and files that code
-makes, are in `src/build.ts`. (The pages of [texts](#texts) need nothing there.)
+makes, are in `src/build.ts`. (The pages of [texts](#texts) need nothing there, and
+[texts that code makes](markdown.md#texts-that-code-makes) are its `texts`.)
 
 ```ts
 import { defineBuild } from 'thane/build';
@@ -276,7 +291,7 @@ export default defineBuild({
 The build runs it in Bun, on your machine: it can ask a server, read files with `filesIn('data/*.json')` and `await`, and
 nothing of it goes into the app. The page loads `/people/1.json` like any other data. `thane dev` writes the
 files too, and again when `src/build.ts` or a file it read changes; the pages are written by `--prod`. `thane check`
-checks its types and does not run it. With a `siteUrl` in the route table's `meta`, the build lists its pages in
+checks its types, and runs it only when it gives `texts`. With a `siteUrl` in the route table's `meta`, the build lists its pages in
 `sitemap.xml`. For Bun's own functions, install `@types/bun` and put
 `/// <reference types="bun" />` on its first line.
 

@@ -3,7 +3,7 @@ import { loadArticle, type Article } from 'thane/content';
 import { ArticleText } from '../components/ArticleText.js';
 
 /** Its text, and below it another one in a component, which a click changes */
-export const GuidePage = definePage('/docs/guide/:slug', loadArticle, ({ data }) => {
+export const GuidePage = definePage('/docs/guide/*', loadArticle, ({ data }) => {
   const other = signal<Article>(data);
   const next = action(async () => {
     other((await loadArticle({ pattern: '/docs/:slug', path: '/docs/first-steps' })) ?? data);

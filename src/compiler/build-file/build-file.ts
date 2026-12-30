@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { displayPath } from '../errors.js';
 import { isInside, logger, upwards } from '../utils/index.js';
 import { watchFolder } from '../plugins/post-build-processor/file-copy.js';
-import type { RunResult } from './run.js';
+import type { BuildFilePlace, RunResult } from './run.js';
 import { isNoSource, sourcesIn } from './shared.js';
 
 /** What a build file says, with its name for a message */
@@ -18,8 +18,21 @@ export interface BuildFileOptions {
   entryPoints: string[];
   projectRoot: string;
   outDir: string;
-  /** Called when the build file, a module it imports, or a file it read has changed. Without it nothing is watched */
-  onChange?: (() => void) | undefined;
+  /** Whether what it is made from is watched (`thane dev`, `thane serve`) */
+  watch: boolean;
+  /** Whether it prints nothing: a check has what it threw in its own report */
+  quiet?: boolean;
+}
+
+/** A build file that did not say what to write */
+export class BuildFileError extends Error {
+  constructor(
+    message: string,
+    /** Where it threw, or the file as a whole */
+    readonly at: Partial<BuildFilePlace> & { file: string },
+  ) {
+    super(message);
+  }
 }
 
 /** The build file's name, beside the entry */
@@ -41,7 +54,10 @@ export const findBuildFile = (entryPoints: string[]): string | undefined => {
 };
 
 /** Runs the build file once */
-const runBuildFile = async (file: string, projectRoot: string, output: string): Promise<RunResult> => {
+const runBuildFile = async (
+  file: string,
+  { projectRoot, output, quiet }: { projectRoot: string; output: string; quiet: boolean },
+): Promise<RunResult> => {
   // `run.js` of the built package; the tests run the sources
   const runner = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './run.ts' : './run.js', import.meta.url));
   let result: RunResult | undefined;
@@ -49,7 +65,7 @@ const runBuildFile = async (file: string, projectRoot: string, output: string): 
     // Nothing is installed because a build file names it
     cmd: [process.execPath, '--no-install', runner, file, output],
     cwd: projectRoot,
-    stdio: ['ignore', 'inherit', 'inherit'],
+    stdio: quiet ? ['ignore', 'ignore', 'ignore'] : ['ignore', 'inherit', 'inherit'],
     serialization: 'advanced',
     windowsHide: true,
     ipc: (message: RunResult) => void (result = message),
@@ -66,11 +82,16 @@ export interface BuildFileReader {
    * answer is the same object
    */
   read(): Promise<BuildFileOutput | null>;
+  /** Called when the build file, a module it imports, or a file it read has changed: with what it said before */
+  onChange(listener: (before: BuildFileOutput | null) => void): void;
   dispose(): void;
 }
 
 export const createBuildFileReader = (options: BuildFileOptions): BuildFileReader => {
-  const { entryPoints, projectRoot, outDir, onChange } = options;
+  const { entryPoints, projectRoot, outDir, quiet = false } = options;
+  let listener: ((before: BuildFileOutput | null) => void) | undefined;
+  /** What the last run that ended well said */
+  let said: BuildFileOutput | null = null;
   const output = isInside(projectRoot, outDir) ? relative(projectRoot, resolve(outDir)).replaceAll('\\', '/') : '';
   let last: { file: string; output: Promise<BuildFileOutput> } | undefined;
   let watches: (() => void)[] = [];
@@ -81,7 +102,7 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
   const changed = (): void => {
     last = undefined;
     clearTimeout(timer);
-    timer = setTimeout(() => onChange?.(), 50);
+    timer = setTimeout(() => listener?.(said), 50);
   };
 
   const endWatches = (): void => {
@@ -92,7 +113,7 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
   /** Watches what a run was made from: its modules, by their folders, and the folders its patterns look into */
   const watch = ({ modules, patterns }: RunResult): void => {
     endWatches();
-    if (!onChange || disposed) return;
+    if (!options.watch || disposed) return;
     for (const [folder, files] of Map.groupBy(modules, (module) => dirname(module))) {
       const names = new Set(files.map((file) => basename(file)));
       watches.push(watchFolder(folder, false, (name) => names.has(name) && changed()));
@@ -117,13 +138,15 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
   };
 
   const outputOf = async (file: string): Promise<BuildFileOutput> => {
-    const result = await runBuildFile(file, projectRoot, output);
+    const result = await runBuildFile(file, { projectRoot, output, quiet });
     // The watches of the run before stay until this one has ended. What they see meanwhile starts another
     if (last?.file === file) watch(result);
-    const { build, problem } = result;
+    const { build, problem, thrown } = result;
     const name = displayPath(file);
-    if (build) return { ...build, name };
-    throw new Error(problem ? `${name} ${problem}` : `${name} threw an error, which is printed above.`);
+    if (build) return (said = { ...build, name });
+    const says =
+      problem ?? (quiet && thrown ? `threw an error: ${thrown.message}` : 'threw an error, which is printed above.');
+    throw new BuildFileError(`${name} ${says}`, thrown?.at ?? { file });
   };
 
   return {
@@ -131,6 +154,7 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
       const file = findBuildFile(entryPoints);
       if (!file) {
         last = undefined;
+        said = null;
         // One that is added later is run then
         if (watches.length === 0 && entryPoints[0])
           watch({ modules: [resolve(dirname(entryPoints[0]), BUILD_FILE)], patterns: [] });
@@ -138,6 +162,9 @@ export const createBuildFileReader = (options: BuildFileOptions): BuildFileReade
       }
       if (last?.file !== file) last = { file, output: outputOf(file) };
       return last.output;
+    },
+    onChange(given) {
+      listener = given;
     },
     dispose() {
       disposed = true;

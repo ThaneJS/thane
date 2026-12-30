@@ -326,6 +326,19 @@ describe('a table that is not one of the project’s', () => {
   });
 });
 
+test('an app has the code for a folder of addresses only where a route has one', async () => {
+  const folders = async (routes: string): Promise<boolean> => {
+    const { dir } = project({
+      'src/main.ts': "import Routes from './routes.js';\nconsole.log(Routes);\n",
+      'src/routes.ts': `import { defineRoutes } from 'thane/router';\nexport default defineRoutes({ ${routes} });\n`,
+    });
+    return (await routeTablesOf([join(dir, 'src', 'main.ts')], dir)).usesFolders;
+  };
+  expect(await folders(`'/docs/:slug': { ${PAGE} }, notFound: { ${PAGE} }`)).toBe(false);
+  expect(await folders(`'/docs/*': { ${PAGE} }, notFound: { ${PAGE} }`)).toBe(true);
+  expect(await folders(`...more(), notFound: { ${PAGE} }`)).toBe(true);
+});
+
 describe('whether an app needs typed search values', () => {
   const search = async (routes: string) => {
     const { dir } = project({

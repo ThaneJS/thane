@@ -60,13 +60,14 @@ type ThaneLinkPart<P, T> = string extends T
   ? true
   : T extends ''
     ? P extends '' ? true : false
-    : T extends \`:\${string}\`
+    : T extends \`:\${string}\` | '*'
       ? false
       : P extends \`:\${string}\` ? true : T extends P ? true : P extends T ? true : false;
 type ThaneLinkParts<P extends string, T extends string> = string extends T
   ? true
+  : P extends '*' ? (T extends '*' ? false : true)
   : P extends \`\${infer A}/\${infer B}\`
-    ? T extends \`\${infer C}/\${infer D}\` ? (ThaneLinkPart<A, C> extends true ? ThaneLinkParts<B, D> : false) : false
+    ? T extends \`\${infer C}/\${infer D}\` ? (ThaneLinkPart<A, C> extends true ? ThaneLinkParts<B, D> : false) : B extends '*' ? ThaneLinkPart<A, T> : false
     : T extends \`\${string}/\${string}\` ? false : ThaneLinkPart<P, T>;
 /** A link's path, without its query, its hash and a slash at its end */
 type ThaneLinkPath<T extends string> = T extends \`\${infer P}#\${string}\`

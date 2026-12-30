@@ -15,6 +15,7 @@ describe('THANE439: thane/build in the app', () => {
     "import { filesIn } from 'thane/build';",
     "import * as build from 'thane/build';",
     "import 'thane/build';",
+    "import { checkFiles } from 'thane/check';",
     "import { type TextFile, filesIn } from 'thane/build';",
     "export { filesIn } from 'thane/build';",
     "const { filesIn } = await import('thane/build');",

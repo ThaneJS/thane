@@ -286,6 +286,17 @@ mount(defineComponent(() => html\`<a href="/nope">A</a>\`));
   }, 60000);
 });
 
+test('a route for a whole folder has the folder and every path below it', async () => {
+  const routes = ROUTES.replace("'/': other,", "'/': other, '/docs/*': other,");
+  const markup =
+    '<a href="/docs">A</a><a href="/docs/a/b/">B</a><a href=${`/docs/${id()}`}>C</a><a href="/doc/a">D</a>';
+  expect(await check(markup, { routes, before: "const id = signal('7');" })).toBe(
+    none(`5:${column('/doc/a', markup)}`, '/doc/a'),
+  );
+  const pattern = '<a href="/docs/*">A</a>';
+  expect(await check(pattern, { routes })).toContain('error THANE437');
+}, 60000);
+
 /** `ROUTES` with its table written in another way */
 const tableOf = (table: string, before = ''): string => `
 // page.ts

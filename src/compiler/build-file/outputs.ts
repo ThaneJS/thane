@@ -24,7 +24,7 @@ export interface PageAddress {
   folder: string;
 }
 
-const PARAMETER = /:([^/]+)/g;
+const PARAMETER = /:([^/]+)|\*$/g;
 
 /**
  * The page of a pattern with these values: the address is encoded as `href()` does it, and the folder has the name a
@@ -34,17 +34,23 @@ const PARAMETER = /:([^/]+)/g;
  */
 export const pageAddress = (pattern: string, params: Readonly<Record<string, string>>): PageAddress => {
   const shown = `pages['${pattern}'] has the page ${JSON.stringify(params)}, `;
-  const names = [...pattern.matchAll(PARAMETER)].map(([, name]) => name!);
+  const names = [...pattern.matchAll(PARAMETER)].map(([, name = '*']) => name);
   const unknown = Object.keys(params).find((name) => !names.includes(name));
   if (unknown !== undefined) throw new Error(`${shown}and the route has no parameter "${unknown}".`);
   for (const name of names) {
     const value = params[name];
     if (value === undefined) throw new Error(`${shown}and no value for "${name}".`);
-    const problem = nameProblem(value);
+    // The one of `/docs/*` is a path, and nothing for the folder's own page
+    const parts = name === '*' ? (value === '' ? [] : value.split('/')) : [value];
+    const problem = parts.map(nameProblem).find((one) => one !== null);
     if (problem) throw new Error(`${shown}whose "${name}" ${problem}: each page is a folder of the output.`);
   }
   const filled = (write: (value: string) => string): string =>
-    pattern.replace(PARAMETER, (_, name: string) => write(params[name]!));
+    pattern
+      .replace(PARAMETER, (_, name = '*') =>
+        name === '*' ? params[name]!.split('/').map(write).join('/') : write(params[name]!),
+      )
+      .replace(/\/$/, '');
   return { address: filled(encodeURIComponent), folder: filled((value) => value).slice(1) };
 };
 

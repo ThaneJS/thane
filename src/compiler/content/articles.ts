@@ -112,10 +112,11 @@ export const contentFiles = async (folder: string): Promise<string[]> => {
     .sort();
 };
 
-/** Every article of a content folder, in the order of the files */
-export const readArticles = async (folder: string): Promise<Article[]> => {
-  const names = (await contentFiles(folder)).filter((name) => name.endsWith('.md'));
-  const texts = await Promise.all(names.map((name) => safeReadFile(join(folder, name))));
+/** Every article of a content folder, in the order of the files. `made` has the ones that the app's build file gives */
+export const readArticles = async (folder: string, made: Readonly<Record<string, string>> = {}): Promise<Article[]> => {
+  const written = (await contentFiles(folder)).filter((name) => name.endsWith('.md'));
+  const names = [...new Set([...written, ...Object.keys(made)])].sort();
+  const texts = await Promise.all(names.map((name) => made[name] ?? safeReadFile(join(folder, name))));
   return names.flatMap((name, i) => (texts[i] === null ? [] : [articleOf(folder, name, texts[i]!)]));
 };
 
@@ -134,14 +135,4 @@ export const foldersOf = (path: string): string[] => {
   const folders: string[] = [];
   for (let at = path.lastIndexOf('/'); at > 0; at = path.lastIndexOf('/', at - 1)) folders.push(path.slice(0, at));
   return path === '/' ? [] : [...folders, '/'];
-};
-
-/** The pattern of the route that an address opens, as the router matches it: an exact one before one with parameters */
-export const patternOf = (path: string, patterns: readonly string[]): string | undefined => {
-  if (patterns.includes(path) && !path.includes('/:')) return path;
-  const parts = path.split('/');
-  return patterns.find((pattern) => {
-    const wanted = pattern.split('/');
-    return wanted.length === parts.length && wanted.every((part, i) => part.startsWith(':') || part === parts[i]);
-  });
 };

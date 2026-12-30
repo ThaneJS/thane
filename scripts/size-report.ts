@@ -57,7 +57,7 @@ const SECTION_TITLES: Record<SizeRow['section'], string> = {
   apps: 'built apps, prod (total .js)',
 };
 
-const ROUTER_FEATURES = ['HEAD', 'GUARDS', 'LINKS', 'SEARCH', 'TRANSITIONS'] as const;
+const ROUTER_FEATURES = ['HEAD', 'GUARDS', 'LINKS', 'SEARCH', 'TRANSITIONS', 'FOLDERS'] as const;
 
 /** An app with routes: `uses` is the one feature it has, whose code its production build keeps */
 const router = (uses?: (typeof ROUTER_FEATURES)[number], names: string[] = [], more = '') => ({
@@ -90,6 +90,7 @@ const FEATURE_SETS: Record<string, string | { contents: string; define: Record<s
   'router (defineRoutes+navigate+mount)': router(),
   'router with guards and redirects': router('GUARDS'),
   'router with link handling': router('LINKS'),
+  'router with a route for a whole folder': router('FOLDERS'),
   'router with typed search': router('SEARCH', [], 'searchNumber'),
   'router with a view transition': router('TRANSITIONS', ['viewTransition']),
   'router with route heads (+setMeta, metaName)': router('HEAD', ['setMeta'], 'metaName'),

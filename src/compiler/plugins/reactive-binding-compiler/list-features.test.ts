@@ -189,6 +189,7 @@ describe('The build constants', () => {
       usesGuards: false,
       usesLinks: false,
       usesSearch: false,
+      usesFolders: false,
       usesTransitions: false,
       usesLoading: false,
       usesLoadingBar: false,

@@ -21,6 +21,7 @@ import { renameSelectorsInHtml } from '../minification/selector-minifier.js';
 import { minifyHTML } from '../minification/template-minifier.js';
 import { routePages, routeTablesOf, type RoutePage, type RouteTableHead } from '../router-typegen/route-head.js';
 import { attributeValue } from '../../utils/html-attributes.js';
+import { hasParameters, paramsAt } from '../../utils/route-patterns.js';
 import { createBuildFileReader, type BuildFileOutput } from '../../build-file/build-file.js';
 import { namedFiles } from '../../build-file/outputs.js';
 import { preloadsOf, withModulePreloads } from './module-preloads.js';
@@ -50,10 +51,12 @@ export interface PostBuildOptions extends BuildConfig {
    * The output folder is emptied before the first build only, so that the pages' chunks stay.
    */
   hotUpdates?: (() => Promise<HotUpdate[] | null>) | undefined;
+  /** Builds the app that is served once more */
+  buildAgain?: (() => void) | undefined;
 }
 
 export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
-  const { outDir, isProd, serve, buildContext, hotUpdates } = config;
+  const { outDir, isProd, serve, buildContext, hotUpdates, buildAgain } = config;
   const { projectRoot } = buildContext;
   /** The address of an output file: the build writes them into one folder */
   const addressOf = (output: string): string => `${config.base.replace(/\/$/, '')}/${path.basename(output)}`;
@@ -88,11 +91,17 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
   let namedFor: BuildFileOutput | null = null;
 
   /** The app's `src/build.ts`. In an app that is served, a change to what it was made from writes the pages again */
-  const buildFile = createBuildFileReader({
-    entryPoints: config.entryPoints,
-    projectRoot,
-    outDir,
-    onChange: serve ? () => rewritePages('The build file runs again') : undefined,
+  const buildFile =
+    buildContext.buildFile ??
+    createBuildFileReader({ entryPoints: config.entryPoints, projectRoot, outDir, watch: serve });
+  buildFile.onChange(async (before) => {
+    // Its texts are the app's, with their components and their types: they are built, and what is wrong with it is said
+    // by that build. In an app that shows none, only its pages and its files are written again
+    const shown = await buildContext.content?.read();
+    const now = await buildFile.read().catch(() => undefined);
+    const hasTexts = [before, now].some((said) => said && Object.keys(said.texts).length > 0);
+    if (shown && (hasTexts || shown.failure || !now)) buildAgain?.();
+    else rewritePages('The build file runs again');
   });
 
   /**
@@ -163,7 +172,7 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
     for (const { file, notes } of tables) {
       for (const note of notes) logger.verbose(`[route-head] ${path.basename(file)}: ${note}`);
     }
-    const patterns = tables.flatMap(({ routes }) => routes.map((route) => route.path)).filter((p) => p.includes(':'));
+    const patterns = tables.flatMap(({ routes }) => routes.map((route) => route.path)).filter(hasParameters);
     const unknown = Object.keys(given).find((pattern) => !patterns.includes(pattern));
     if (unknown !== undefined) {
       const own = patterns.length > 0 ? `The app has ${patterns.join(', ')}.` : 'The app has none.';
@@ -174,11 +183,8 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
     for (const article of content?.articles ?? []) {
       const { path: address, pattern } = article;
       heads.set(address, articleHead(recordOf(article)));
-      if (!pattern?.includes(':')) continue;
-      const parts = address.split('/').map(decodeURIComponent);
-      const own = Object.fromEntries(
-        pattern.split('/').flatMap((part, i) => (part.startsWith(':') ? [[part.slice(1), parts[i]!]] : [])),
-      );
+      if (!pattern || !hasParameters(pattern)) continue;
+      const own = paramsAt(pattern, address);
       const others = values[pattern] ?? [];
       if (!others.some((other) => Object.keys(own).every((name) => other[name] === own[name]))) {
         values[pattern] = [...others, own];
@@ -232,6 +238,12 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
       return planned(pages, tables);
     }
     try {
+      const [text] = Object.keys(own.texts);
+      if (text !== undefined && !content) {
+        throw new Error(
+          `texts['${text}'] is shown by no page: give one \`loadArticle\` of 'thane/content' as its load.`,
+        );
+      }
       // Read in a development build too, which writes no page: what is wrong is said at once
       const { pages, tables } = await pagesOf(isProd ? html : '', own.pages, content);
       if (own === namedFor && !content) return planned(pages, tables);

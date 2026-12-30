@@ -6,7 +6,7 @@ const Routes = defineRoutes(
     '/about': { component: () => import('./pages/About.js').then((m) => m.AboutPage), meta: { siteName: 'About tea' } },
     '/docs': { component: () => import('./pages/Docs.js').then((m) => m.DocsPage) },
     '/docs/:slug': { component: () => import('./pages/Doc.js').then((m) => m.DocPage) },
-    '/docs/guide/:slug': { component: () => import('./pages/Guide.js').then((m) => m.GuidePage) },
+    '/docs/guide/*': { component: () => import('./pages/Guide.js').then((m) => m.GuidePage) },
     '/blog': {
       component: () => import('./pages/Blog.js').then((m) => m.BlogPage),
       meta: { title: 'Blog', description: 'What is new' },

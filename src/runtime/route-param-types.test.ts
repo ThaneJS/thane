@@ -12,6 +12,10 @@ const VALID: Record<string, string> = {
   'a pattern and its parameter': "navigate('/users/:id', { id: 7 });",
   'two parameters, a string and a number': "navigate('/users/:id/posts/:post', { id: 'a', post: 2 });",
   'a static path, as before': "navigate('/about');",
+  'a folder, what is in it, and its parameter':
+    "navigate('/docs'); navigate('/docs/a/b?c#d'); navigate('/docs/*', { '*': 'a/b' }); const p: RoutePaths = href('/docs/*', { '*': 'a' });",
+  'a page of a folder':
+    "definePage('/docs/*', ({ route }) => html`${route.params['*'].length}`); defineRoutes({ '/docs/*': { component: page }, notFound: { component: page } });",
   "href's result is a path": "const path: RoutePaths = href('/users/:id', { id: 1 });\n  navigate(path);",
   'a redirect and a guard to routes':
     "defineRoutes({ '/old': { redirectTo: '/about' }, '/me': { component: page, canEnter: () => '/about' }, notFound: { component: page } });",
@@ -19,6 +23,20 @@ const VALID: Record<string, string> = {
     "defineRoutes({ '/u/:id': { redirectTo: (r) => `/users/${r.params.id}` }, '/x': { component: page, canEnter: async () => true }, notFound: { component: page } });",
 };
 const INVALID: Record<string, [string, RegExp]> = {
+  'a folder without its parameter': ["navigate('/docs/*', {});", /Property '"\*"' is missing/],
+  'a path beside a folder': ["navigate('/docsearch');", /not assignable/],
+  'a folder of all addresses': [
+    "defineRoutes({ '/*': { component: page }, notFound: { component: page } });",
+    /A '\*' ends a route's path, after a folder/,
+  ],
+  'a star in the middle': [
+    "defineRoutes({ '/a/*/b': { component: page }, notFound: { component: page } });",
+    /A '\*' ends a route's path, after a folder/,
+  ],
+  'a star that is part of a name': [
+    "defineRoutes({ '/a/b*': { component: page }, notFound: { component: page } });",
+    /A '\*' ends a route's path, after a folder/,
+  ],
   'a missing parameter': ["navigate('/users/:id', {});", /Property 'id' is missing/],
   'a parameter the pattern does not have': ["navigate('/users/:id', { id: 1, uid: 1 });", /'uid' does not exist/],
   'a parameter of the wrong type': ["href('/users/:id', { id: true });", /not assignable to type 'string \| number'/],
@@ -44,7 +62,7 @@ const register = [
   'declare global {',
   '  namespace ThaneTypeRegistry {',
   '    interface RouteTables {',
-  "      'src/routes.ts': { routePaths: '/' | '/about' | '/users/:id' | '/users/:id/posts/:post'; };",
+  "      'src/routes.ts': { routePaths: '/' | '/about' | '/users/:id' | '/users/:id/posts/:post' | '/docs/*'; };",
   '    }',
   '  }',
   '}',
@@ -52,7 +70,7 @@ const register = [
 ].join('\n');
 const cases = Object.entries({ ...VALID, ...Object.fromEntries(Object.entries(INVALID).map(([k, [c]]) => [k, c])) });
 const setup = [
-  `import type { RoutePaths } from '${dir}/index.js';`,
+  `import { definePage, html, type RoutePaths } from '${dir}/index.js';`,
   `import { defineRoutes, href, navigate } from '${dir}/router-exports.js';`,
   `declare const page: import('${dir}/index.js').Component<{}>;`,
 ];

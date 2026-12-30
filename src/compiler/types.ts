@@ -108,6 +108,10 @@ export interface BuildContext {
   keepGoing?: boolean;
   /** A build with `--prerender`: the app's `mount()` stays as written, as it takes a prerendered page over */
   prerender?: boolean;
+  /** Whether no entry reaches both files: each entry of `checkFiles()` is an app of its own (check/index.ts) */
+  areApart?: (file: string, other: string) => boolean;
+  /** The app's `src/build.ts` (build-file/build-file.ts) */
+  buildFile?: import('./build-file/build-file.js').BuildFileReader;
   /** The app's texts, in its `content/` folder (content/content.ts) */
   content?: import('./content/content.js').ContentSource;
   /** `thane dev`: what hot updates need (see plugins/component-precompiler/hot-modules.ts) */

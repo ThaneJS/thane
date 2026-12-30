@@ -3,7 +3,8 @@
  * of a folder has is there, and one that some lack may be missing. Nothing has to be declared, and a page that reads
  * `data.category` where one text has none is a type error.
  */
-import { foldersOf, patternOf, type Article } from './articles.js';
+import { patternOf } from '../utils/route-patterns.js';
+import { foldersOf, type Article } from './articles.js';
 
 const key = (name: string): string => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name));
 

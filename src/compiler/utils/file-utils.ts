@@ -100,10 +100,13 @@ export const getContentType = (url: string): string => {
 };
 
 /**
- * Create a shared BuildContext by scanning the working directory and the project root for component files.
+ * Create a shared BuildContext by scanning the working directory, or the folder given for it, and the project root for
+ * component files.
  */
-export const createBuildContext = async (projectRoot?: string): Promise<BuildContext> => {
-  const workspaceRoot = process.cwd();
+export const createBuildContext = async (
+  projectRoot?: string,
+  workspaceRoot: string = process.cwd(),
+): Promise<BuildContext> => {
   const tsFilter = (name: string) => name.endsWith('.ts') && !name.endsWith('.d.ts');
 
   const components: ComponentDefinition[] = [];

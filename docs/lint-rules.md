@@ -25,7 +25,7 @@ every file, as a file may read a store's signal and import nothing from `thane`.
 `effect()`, an `onMount`, an `action()`, a `mount()` or a promise run on every file that has one, a store module
 included. The rules about a template (THANE403, 404, 405, 433) run on every file that holds one, so a module of
 fragments, or of functions that return a template, is read as a component's file is; THANE413 runs on every file that
-imports `thane` or `thane/router`, and THANE439 on every one that imports `thane/build`. The other rules (THANE400, 408, 409, 412, 415, 417) are about components, and run on the files that define
+imports `thane` or `thane/router`, and THANE439 on every one that imports `thane/build` or `thane/check`. The other rules (THANE400, 408, 409, 412, 415, 417) are about components, and run on the files that define
 one with `defineComponent()` or `definePage()`. The compiler and the type check read every file.
 
 ## How a Diagnostic Reads
@@ -2039,8 +2039,8 @@ tree does. The check reads the `css` of the app's files and the `.css` files the
 **Severity:** Error
 
 `thane/build` is what the app's build file, `src/build.ts`, imports. It runs on the machine that builds: `filesIn()` reads
-files of the project. A module of the app runs in a visitor's browser, where there are none, and the page would fail when
-it is opened.
+files of the project. So does `thane/check`, for a tool that checks code. A module of the app runs in a visitor's browser,
+where there are no files and no compiler, and the page would fail when it is opened.
 
 <!-- fails: THANE439 -->
 ```typescript
@@ -2134,7 +2134,7 @@ shows the text, and two files with one address (`docs.md` and `docs/index.md`) a
 
 ```text
 content/blog/first.md:1:1 - error THANE441: No route of the app has the address `/blog/first`, so nothing shows this text.
-  fix: Add the route `'/blog/:slug'` with a page that loads it: `definePage('/blog/:slug', loadArticle, …)`.
+  fix: Add the route `'/blog/*'` with a page that loads it: `definePage('/blog/*', loadArticle, …)`.
   docs: https://github.com/thanejs/thane/blob/master/docs/lint-rules.md#thane441
 ```
 

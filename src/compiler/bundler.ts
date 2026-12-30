@@ -158,6 +158,8 @@ export interface Bundler {
   rebuild(): Promise<BuildResult>;
   /** Builds, then builds again whenever a source of the last build changes. Resolves after the first build. */
   watch(options: WatchOptions): Promise<void>;
+  /** Builds again while it watches, for a change to what is no source of the last build */
+  buildAgain(): void;
   dispose(): Promise<void>;
 }
 
@@ -619,6 +621,8 @@ export const createBundler = (options: BundleOptions): Bundler => {
   };
 
   let stopWatching: (() => void) | undefined;
+  /** Starts a build of what is watched, as a change to a file does */
+  let buildAgain: (() => void) | undefined;
   let running: Promise<unknown> = Promise.resolve();
 
   /**
@@ -763,6 +767,8 @@ export const createBundler = (options: BundleOptions): Bundler => {
       }, REBUILD_DELAY_MS);
     };
 
+    buildAgain = () => !stopped && schedule();
+
     const changed = (folder: string, name: string | null): void => {
       if (stopped) return;
       if (name === null) {
@@ -844,6 +850,7 @@ export const createBundler = (options: BundleOptions): Bundler => {
   return {
     rebuild,
     watch,
+    buildAgain: () => buildAgain?.(),
     dispose: async () => {
       stopWatching?.();
       await running.catch(() => undefined);

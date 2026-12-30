@@ -3,7 +3,7 @@
  * what its links, images and components lead to. An app that does not import `thane/content` has none.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import type { ComponentDefinition, Diagnostic } from '../types.js';
@@ -11,18 +11,12 @@ import { ErrorCode, createDiagnostic, snippet } from '../errors.js';
 import { canonicalName } from '../typescript.js';
 import { closestName } from '../utils/closest-name.js';
 import { createBuildContext, isInside, sourceCache } from '../utils/index.js';
+import { patternOf } from '../utils/route-patterns.js';
 import { findComponentDeclarations } from '../utils/ast-utils.js';
 import { collectModuleGraph, createModuleResolver, importedSpecifiers } from '../utils/module-graph.js';
 import { readRouteTableHeads, type RouteTableHead } from '../plugins/router-typegen/route-head.js';
-import {
-  CONTENT_ENTRY,
-  CONTENT_FOLDER,
-  contentFiles,
-  inOrder,
-  patternOf,
-  readArticles,
-  type Article,
-} from './articles.js';
+import { BuildFileError } from '../build-file/build-file.js';
+import { CONTENT_ENTRY, CONTENT_FOLDER, contentFiles, inOrder, readArticles, type Article } from './articles.js';
 import type { TextProblem } from './front-matter.js';
 import { sizeOf } from './images.js';
 import { addressEdit, calloutProblems, markdownOf, render, type Rendered, type Size } from './render.js';
@@ -51,6 +45,8 @@ export interface Content {
   /** In the order of a list */
   articles: ContentArticle[];
   problems: Diagnostic[];
+  /** Why the texts of the app's build file are missing here */
+  failure?: BuildFileError;
   /** The components that the texts use, by the name they use */
   components: Map<string, ComponentDefinition>;
   /** The files that the texts show or link to, by their address in the output */
@@ -64,6 +60,8 @@ export interface ContentOptions {
   isProd: boolean;
   /** Before the address of each file of the build (`--base`) */
   base: string;
+  /** The texts that the app's build file gives, by their names in the content folder */
+  made: () => Promise<Readonly<Record<string, string>>>;
   /** The folders that are copied into the output, each with the address it is copied to */
   copied: { folder: string; address: string }[];
 }
@@ -74,8 +72,20 @@ export const DATA_FOLDER = 'content';
 /** What a text says is wrong, as the build reports it */
 export const problemAt = ({ file, text }: Article, code: ErrorCode, { message, fix, at }: TextProblem): Diagnostic => {
   const before = text.slice(0, at);
-  const line = before.split('\n').length;
+  const line = lineInFile(file, text, before.split('\n').length);
   return createDiagnostic('error', code, message, fix, { file, line, column: at - before.lastIndexOf('\n') });
+};
+
+/** The line of a file that a line of its text is, where the app's build file has made the text from that file */
+const lineInFile = (file: string, text: string, line: number): number => {
+  if (!existsSync(file)) return line;
+  const written = readFileSync(file, 'utf8')
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/);
+  const shown = text.split('\n')[line - 1]!;
+  if (written[line - 1] === shown) return line;
+  const same = written.flatMap((one, i) => (one === shown ? [i + 1] : []));
+  return same.sort((a, b) => Math.abs(a - line) - Math.abs(b - line))[0] ?? line;
 };
 
 /** An address without its query and its hash, and what stands after the `#` */
@@ -119,17 +129,25 @@ const readApp = async (
 };
 
 const readContent = async (options: ContentOptions): Promise<Content | null> => {
-  const { projectRoot, entryPoints, isProd, base, copied } = options;
+  const { projectRoot, entryPoints, isProd, base, copied, made } = options;
   const { usesContent, tables, appFiles } = await readApp(entryPoints, projectRoot);
   if (!usesContent) return null;
 
   const folder = join(resolve(projectRoot), CONTENT_FOLDER);
-  const [files, all] = await Promise.all([contentFiles(folder), readArticles(folder)]);
+  let failure: BuildFileError | undefined;
+  const texts = await made().catch((error: unknown) => {
+    if (!(error instanceof BuildFileError)) throw error;
+    failure = error;
+    return {};
+  });
+  const [files, all] = await Promise.all([contentFiles(folder), readArticles(folder, texts)]);
   const problems: Diagnostic[] = [];
   /** A draft that the build leaves out may be as unfinished as it is */
   const isLeftOut = ({ fields }: Article): boolean => isProd && fields['draft'] === true;
   const report = (article: Article, code: ErrorCode, problem: TextProblem): void => {
-    if (!isLeftOut(article)) problems.push(problemAt(article, code, problem));
+    // Where a link goes and what shows a text is not known without all of the texts
+    const isKnown = !failure || (code !== ErrorCode.CONTENT_LINK && code !== ErrorCode.CONTENT_ADDRESS);
+    if (isKnown && !isLeftOut(article)) problems.push(problemAt(article, code, problem));
   };
 
   // ── Routes ──
@@ -312,7 +330,7 @@ const readContent = async (options: ContentOptions): Promise<Content | null> => 
   }
 
   const articles = [...byPath.values()].filter((article) => !isLeftOut(article)).sort(inOrder);
-  return { folder, files, articles, problems, components, assets };
+  return { folder, files, articles, problems, components, assets, ...(failure && { failure }) };
 };
 
 const noAddress = (at: number): TextProblem => ({
@@ -328,8 +346,8 @@ const otherCase = (to: Article, at: number): TextProblem => ({
 });
 
 const noRoute = (path: string): TextProblem => {
-  const pattern =
-    path === '/' ? '/' : `${path.slice(0, path.lastIndexOf('/')) || path}${path.lastIndexOf('/') > 0 ? '/:slug' : ''}`;
+  const [, folder, below] = /^(\/[^/]*)(\/)?/.exec(path)!;
+  const pattern = below ? `${folder}/*` : path;
   return {
     message: `No route of the app has the address \`${snippet(path, 60)}\`, so nothing shows this text.`,
     fix: `Add the route \`'${snippet(pattern, 32)}'\` with a page that loads it: \`definePage('${snippet(pattern, 32)}', loadArticle, …)\`.`,
@@ -356,8 +374,7 @@ const componentsNamed = async (
   projectRoot: string,
   appFiles: ReadonlySet<string>,
 ): Promise<Map<string, Named>> => {
-  const { components } = await createBuildContext(projectRoot);
-  const own = components.filter(({ filePath }) => isInside(projectRoot, filePath));
+  const { components: own } = await createBuildContext(projectRoot, projectRoot);
   const pages = new Set<ComponentDefinition>();
   for (const component of own.filter(({ name }) => names.has(name))) {
     const source = await sourceCache.get(component.filePath);

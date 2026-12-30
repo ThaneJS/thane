@@ -18,10 +18,12 @@ class Logger {
   }
 
   /**
-   * Set log level
+   * Set log level, and give the one it was
    */
-  setLevel(level: LogLevel): void {
+  setLevel(level: LogLevel): LogLevel {
+    const before = this.level;
     this.level = level;
+    return before;
   }
 
   /** An error, from the part of the build that `tag` names: always shown */

@@ -187,7 +187,7 @@ async function checkProject(
 
 /** A TypeScript source that may hold templates: the project's own, and not a declaration or a package's */
 const isProjectSource = (fileName: string): boolean =>
-  !fileName.includes('/.thane/') &&
+  !fileName.includes('/.thane/types/') &&
   fileName.endsWith('.ts') &&
   !fileName.endsWith('.d.ts') &&
   !fileName.includes('/node_modules/');

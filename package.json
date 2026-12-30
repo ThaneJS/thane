@@ -69,6 +69,11 @@
       "import": "./dist/compiler/build-file/index.js",
       "default": "./dist/compiler/build-file/index.js"
     },
+    "./check": {
+      "types": "./dist/compiler/check/index.d.ts",
+      "import": "./dist/compiler/check/index.js",
+      "default": "./dist/compiler/check/index.js"
+    },
     "./runtime/hot": {
       "types": "./dist/runtime/hot-exports.d.ts",
       "import": "./dist/runtime/hot-exports.js",

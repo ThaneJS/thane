@@ -163,6 +163,49 @@ describe('matchRoute', () => {
   });
 });
 
+describe('a route for a whole folder of addresses', () => {
+  const routes: RoutesMap = {
+    '/docs/*': stubRoute('Docs'),
+    '/docs/api/*': stubRoute('API'),
+    '/docs/:page/edit': stubRoute('Edit'),
+    '/docs/search': stubRoute('Search'),
+    '/:lang/news/*': stubRoute('News'),
+  };
+  const at = (path: string): [string, Record<string, string>] | null => {
+    const match = matchRoute(path, routes);
+    return match && [match.pattern, match.params];
+  };
+
+  test('has the folder, and every address below it, with the rest of the address as its parameter', () => {
+    expect(at('/docs')).toEqual(['/docs/*', { '*': '' }]);
+    expect(at('/docs/')).toEqual(['/docs/*', { '*': '' }]);
+    expect(at('/docs/start')).toEqual(['/docs/*', { '*': 'start' }]);
+    expect(at('/docs/guide/a%20b/%C3%BCber/')).toEqual(['/docs/*', { '*': 'guide/a b/über' }]);
+    expect(at('/en/news/2026/05')).toEqual(['/:lang/news/*', { 'lang': 'en', '*': '2026/05' }]);
+    expect(at('/doc')).toBeNull();
+    expect(at('/docsearch')).toBeNull();
+  });
+
+  test('comes after a route that has the address itself, and the nearest folder comes first', () => {
+    expect(at('/docs/search')).toEqual(['/docs/search', {}]);
+    expect(at('/docs/a/edit')).toEqual(['/docs/:page/edit', { page: 'a' }]);
+    expect(at('/docs/api')).toEqual(['/docs/api/*', { '*': '' }]);
+    expect(at('/docs/api/signal')).toEqual(['/docs/api/*', { '*': 'signal' }]);
+    // An address that writes a pattern is one like any other
+    expect(at('/docs/*')).toEqual(['/docs/*', { '*': '*' }]);
+  });
+
+  test('is filled in by href(), each part encoded, and read back the same', () => {
+    const fill = href as (pattern: string, params: Record<string, string>) => string;
+    expect(fill('/docs/*', { '*': 'guide/a b' })).toBe('/docs/guide/a%20b');
+    expect(fill('/docs/*', { '*': '' })).toBe('/docs');
+    expect(fill('/:lang/news/*', { 'lang': 'en', '*': '2026/05', 'tab': 'x' })).toBe('/en/news/2026/05?tab=x');
+    expect(at(fill('/docs/*', { '*': 'c#/100%' }))).toEqual(['/docs/*', { '*': 'c#/100%' }]);
+    for (const below of ['../admin', 'a//b', '/a', 'a/', '.'])
+      expect(() => fill('/docs/*', { '*': below })).toThrow('The "*" of the route "/docs/*"');
+  });
+});
+
 describe('href', () => {
   test('fills in every parameter, URL-encoded, and keeps the static segments', () => {
     expect(href('/users/:id', { id: 42 })).toBe('/users/42');

@@ -146,6 +146,8 @@ const KEPT: Record<string, EntrySurface> = {
   },
   // What an app's src/build.ts imports: it runs in Bun, and not in the app
   'thane/build': { values: ['defineBuild', 'filesIn'], types: ['BuildFile', 'TextFile'] },
+  // For a tool that has code as text, in Bun too
+  'thane/check': { values: ['checkFiles'], types: ['CheckDiagnostic', 'CheckOptions'] },
   // What only a `thane dev` build's compiled code calls
   'thane/runtime/hot': { values: ['__hotGlobalStyles', '__hotSignal'], types: [] },
 };

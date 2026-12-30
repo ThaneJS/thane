@@ -29,6 +29,12 @@ import { MinificationPlugin } from '../plugins/minification/minification.js';
 import { PostBuildPlugin } from '../plugins/post-build-processor/post-build-processor.js';
 import { ContentPlugin } from '../content/plugin.js';
 import {
+  BuildFileError,
+  createBuildFileReader,
+  findBuildFile,
+  type BuildFileReader,
+} from '../build-file/build-file.js';
+import {
   DATA_FOLDER,
   contentEntries,
   createContentSource,
@@ -108,12 +114,51 @@ const ReportPlugin = (): Plugin => ({
   },
 });
 
+/** What a build and a check both read of a config */
+export type ProjectConfig = Pick<
+  BuildConfig,
+  | 'entryPoints'
+  | 'projectRoot'
+  | 'outDir'
+  | 'publicInputDir'
+  | 'assetsInputDir'
+  | 'assetsOutputDir'
+  | 'isProd'
+  | 'serve'
+  | 'prerender'
+  | 'base'
+  | 'define'
+  | 'lint'
+>;
+
+/** What a check is of: a `project` on the disk, or `code` that somebody else may have written, of which it runs none */
+export type Check = 'project' | 'code';
+
+/**
+ * The texts that the app's build file gives. A build runs the file in any case. A check runs it when it has some, as
+ * nothing else says which there are
+ */
+const textsOf = async (
+  buildFile: BuildFileReader,
+  entryPoints: string[],
+  check: Check | undefined,
+): Promise<Readonly<Record<string, string>>> => {
+  const file = check && findBuildFile(entryPoints);
+  if (check && !(file && /\btexts\b/.test(readFileSync(file, 'utf8')))) return {};
+  if (file && check === 'code') {
+    const why = 'has `texts`, and this check runs no code: give each as a file of its own, `content/docs/start.md`.';
+    throw new BuildFileError(`${displayPath(file)} ${why}`, { file });
+  }
+  return (await buildFile.read())?.texts ?? {};
+};
+
 /**
  * What a build and a check make before the bundler runs: the project the entry belongs to, its build context, and
  * the source of types its plugins share. An entry that is not there stops both.
  */
 export const prepareBuild = async (
-  config: BuildConfig,
+  config: ProjectConfig,
+  check?: Check,
 ): Promise<{ projectRoot: string; buildContext: BuildContext; types: TypeSource; content: ContentSource }> => {
   for (const entry of config.entryPoints) {
     const resolved = resolve(entry);
@@ -133,17 +178,23 @@ export const prepareBuild = async (
   const projectRoot = config.projectRoot ?? (firstEntry ? resolveProjectRoot(firstEntry) : process.cwd());
   const rootWarning = config.projectRoot ? null : projectRootWarning(projectRoot);
   if (rootWarning) logger.warn('build', rootWarning);
-  const buildContext = await createBuildContext(projectRoot);
+  // Code that is checked by itself knows nothing of the project it is checked in
+  const buildContext = await createBuildContext(projectRoot, check === 'code' ? projectRoot : undefined);
   buildContext.lint = config.lint;
+  // A file with an error does not end a check: the files it imports are read too
+  buildContext.keepGoing = check !== undefined;
   buildContext.prerender = config.isProd && config.prerender;
   // What a called name is by its type: the type check gives it each build's program, and the linter and the
   // component compiler ask it, for the build's hot updates too
   const types = createTypeSource();
   buildContext.types = types;
   const { entryPoints, isProd, base, publicInputDir, assetsInputDir, assetsOutputDir, outDir } = config;
+  const buildFile = createBuildFileReader({ entryPoints, projectRoot, outDir, watch: config.serve, quiet: !!check });
+  buildContext.buildFile = buildFile;
   const content = createContentSource({
     projectRoot,
     entryPoints,
+    made: () => textsOf(buildFile, entryPoints, check),
     isProd,
     base,
     copied: [
@@ -164,7 +215,7 @@ export const prepareBuild = async (
  * whose compiler does not read the lists again: the parts are there for what is added while it runs.
  */
 export const buildDefines = (
-  config: BuildConfig,
+  config: ProjectConfig,
   written?: Awaited<ReturnType<typeof routeTablesOf>>,
   readLists?: ListFeatures,
   content?: Content | null,
@@ -189,6 +240,8 @@ export const buildDefines = (
     __THANE_CONTENT__: content ? JSON.stringify(`${config.base.replace(/\/$/, '')}/${DATA_FOLDER}/`) : 'false',
     // Typed search values (route.search, and search values in href() and navigate()), left out without a schema
     __THANE_SEARCH__: String(routeTables?.usesSearch ?? true),
+    // Matching `/docs/*`, left out when no route has a whole folder of addresses
+    __THANE_FOLDERS__: String(routeTables?.usesFolders ?? true),
     // The router's wait for a view transition before it swaps two pages, left out when no module imports viewTransition
     __THANE_TRANSITIONS__: String(routeTables?.usesTransitions ?? true),
     // What the router shows while a page is on its way, left out when the table says `loading: false` or no page loads
@@ -244,6 +297,8 @@ export async function runBuild(config: BuildConfig): Promise<void> {
     return isSame ? buildHotUpdates({ buildContext, define }) : null;
   };
 
+  /** Builds the app that is served once more, for a change to what no module holds */
+  let buildAgain: (() => void) | undefined;
   const plugins = [
     ContentPlugin(content, { context: buildContext }),
     TSCTypeCheckerPlugin({
@@ -273,6 +328,7 @@ export async function runBuild(config: BuildConfig): Promise<void> {
       ...config,
       buildContext,
       hotUpdates: buildContext.hot ? hotUpdates : undefined,
+      buildAgain: () => buildAgain?.(),
     }),
     ...(config.analyze ? [AnalyzePlugin(projectRoot)] : []),
     ReportPlugin(),
@@ -304,6 +360,7 @@ export async function runBuild(config: BuildConfig): Promise<void> {
       console.info(consoleColors.green, `\n⏱️  Build completed in ${(performance.now() - startTime).toFixed(2)}ms`);
     } else {
       const bundler = createBundler(buildConfig);
+      buildAgain = () => bundler.buildAgain();
       // The output folder may lie in the project: what the build writes into it starts no build
       await bundler.watch({
         root: projectRoot,

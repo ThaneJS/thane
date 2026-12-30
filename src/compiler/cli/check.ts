@@ -11,6 +11,7 @@ import path from 'node:path';
 import { DiagnosticCategory, flattenDiagnosticMessage, type Diagnostic as TypeDiagnostic } from 'typescript/sync';
 import type { BuildConfig } from './types.js';
 import type { Diagnostic } from '../types.js';
+import type { BuildFileError } from '../build-file/build-file.js';
 import { displayPath, reportedCount } from '../errors.js';
 import { logger } from '../utils/index.js';
 import { TSCTypeCheckerPlugin, TypesEndPlugin } from '../plugins/tsc-type-checker/tsc-type-checker.js';
@@ -18,7 +19,9 @@ import { ComponentPrecompilerPlugin } from '../plugins/component-precompiler/com
 import { ThaneLinterPlugin } from '../plugins/thane-linter/thane-linter.js';
 import { GlobalCSSBundlerPlugin } from '../plugins/global-css-bundler/global-css-bundler.js';
 import { ContentPlugin } from '../content/plugin.js';
-import { buildDefines, lineAsWritten, prepareBuild } from './build.js';
+import { collectModuleGraph, createModuleResolver } from '../utils/module-graph.js';
+import { canonicalName } from '../typescript.js';
+import { buildDefines, lineAsWritten, prepareBuild, type Check, type ProjectConfig } from './build.js';
 
 /** The code of an error that is the bundler's own: an import that does not resolve, a file it cannot read */
 const BUILD_ERROR = 'BUILD';
@@ -80,6 +83,17 @@ const ofBuildError = ({ text, location }: Message): CheckDiagnostic => {
   };
 };
 
+const ofBuildFile = ({ message, at }: BuildFileError): CheckDiagnostic => ({
+  code: BUILD_ERROR,
+  severity: 'error',
+  file: displayPath(at.file),
+  line: at.line ?? null,
+  column: at.column ?? null,
+  message,
+  fix: null,
+  docs: null,
+});
+
 /** By file, then by where in the file; what is about no file comes first */
 const inOrder = (a: CheckDiagnostic, b: CheckDiagnostic): number =>
   (a.file ?? '').localeCompare(b.file ?? '') ||
@@ -87,11 +101,30 @@ const inOrder = (a: CheckDiagnostic, b: CheckDiagnostic): number =>
   (a.column ?? 0) - (b.column ?? 0) ||
   a.code.localeCompare(b.code);
 
-/** Every diagnostic a build of `config` would report, an error or a warning, without building */
-export async function runCheck(config: BuildConfig): Promise<CheckDiagnostic[]> {
-  const { projectRoot, buildContext, types, content } = await prepareBuild(config);
-  // A file with an error does not end the check: the files it imports are read too
-  buildContext.keepGoing = true;
+/** Tells of two files whether no entry reaches both */
+const apartIn = async (entries: string[], projectRoot: string): Promise<(file: string, other: string) => boolean> => {
+  const resolve = createModuleResolver(projectRoot);
+  const reaching = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    for (const file of await collectModuleGraph([entry], resolve)) {
+      const key = canonicalName(path.resolve(file));
+      reaching.set(key, (reaching.get(key) ?? new Set()).add(entry));
+    }
+  }
+  const of = (file: string): Set<string> => reaching.get(canonicalName(path.resolve(file))) ?? new Set();
+  return (file, other) => of(file).isDisjointFrom(of(other));
+};
+
+/**
+ * Every diagnostic a build of `config` would report, an error or a warning, without building. With `apart` each entry
+ * is an app of its own.
+ */
+export async function runCheck(
+  config: ProjectConfig & Pick<BuildConfig, 'splitting'>,
+  { check = 'project', apart = false }: { check?: Check; apart?: boolean } = {},
+): Promise<CheckDiagnostic[]> {
+  const { projectRoot, buildContext, types, content } = await prepareBuild(config, check);
+  if (apart) buildContext.areApart = await apartIn(config.entryPoints, projectRoot);
   const found: CheckDiagnostic[] = [];
   // What the linter and the compiler report, which a build prints as they find it
   logger.collect((diagnostic) => {
@@ -136,6 +169,8 @@ export async function runCheck(config: BuildConfig): Promise<CheckDiagnostic[]> 
   } finally {
     logger.collect(null);
   }
+  const failure = (await content.read())?.failure;
+  if (failure) found.push(ofBuildFile(failure));
   return found.sort(inOrder);
 }
 

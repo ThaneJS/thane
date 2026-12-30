@@ -4,7 +4,7 @@
  * imports as they are now, and so that nothing the file does reaches the build.
  */
 import { readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { BuildFile } from './index.js';
 import { startRun } from './shared.js';
@@ -16,8 +16,20 @@ export interface RunResult {
   /** The patterns it gave `filesIn()` */
   patterns: string[];
   /** What it says. Without one the file has thrown, and the error is printed, or `problem` says what is wrong */
-  build?: { pages: Record<string, Record<string, string>[]>; files: Record<string, string | Uint8Array> };
+  build?: {
+    pages: Record<string, Record<string, string>[]>;
+    files: Record<string, string | Uint8Array>;
+    texts: Record<string, string>;
+  };
   problem?: string;
+  /** What it threw, and where in the project's modules */
+  thrown?: { message: string; at?: BuildFilePlace };
+}
+
+export interface BuildFilePlace {
+  file: string;
+  line: number;
+  column: number;
 }
 
 const LOADERS: Record<string, 'ts' | 'tsx' | 'js' | 'jsx'> = { ts: 'ts', tsx: 'tsx', js: 'js', jsx: 'jsx' };
@@ -54,8 +66,8 @@ const checked = (build: unknown): Pick<RunResult, 'build' | 'problem'> => {
   if (typeof build !== 'object' || build === null || build instanceof Promise) {
     return { problem: `has no build as its default export: write \`export default defineBuild({ … })\`.` };
   }
-  const { pages = {}, files = {} } = build as BuildFile;
-  const given: NonNullable<RunResult['build']> = { pages: {}, files: {} };
+  const { pages = {}, files = {}, texts = {} } = build as BuildFile;
+  const given: NonNullable<RunResult['build']> = { pages: {}, files: {}, texts: {} };
   for (const [pattern, values] of Object.entries(pages as Record<string, unknown>)) {
     if (!Array.isArray(values)) return { problem: `pages['${pattern}'] is a list of values, not ${kindOf(values)}.` };
     given.pages[pattern] = [];
@@ -82,7 +94,25 @@ const checked = (build: unknown): Pick<RunResult, 'build' | 'problem'> => {
     }
     given.files[address] = content;
   }
+  for (const [name, text] of Object.entries(texts as Record<string, unknown>)) {
+    if (typeof text !== 'string') return { problem: `texts['${name}'] is ${kindOf(text)}: a text is its Markdown.` };
+    if (!/^(?!\.*\/)[^\\]+\.md$/.test(name) || /(^|\/)\.{0,2}\//.test(name)) {
+      return { problem: `texts['${name}'] is no file of the content folder: name it as 'docs/start.md'.` };
+    }
+    given.texts[name] = text;
+  }
   return { build: given };
+};
+
+/** Where an error came from: the place of a syntax error, else the first of its stack that is in one of the modules */
+const placeOf = (error: unknown, modules: string[]): BuildFilePlace | undefined => {
+  const { position, stack = '' } = Object(error) as { position?: BuildFilePlace | null; stack?: string };
+  if (position?.file) return { file: position.file, line: position.line, column: position.column };
+  for (const [, file, line, column] of stack.matchAll(/\(?((?:[A-Za-z]:)?[^\s():]+(?: [^():]+)*):(\d+):(\d+)\)?$/gm)) {
+    const module = modules.find((one) => one === normalize(file!));
+    if (module) return { file: module, line: Number(line), column: Number(column) };
+  }
+  return undefined;
 };
 
 const [file, output] = process.argv.slice(2) as [string, string];
@@ -91,12 +121,14 @@ process.on('disconnect', () => process.exit(1));
 
 const run = startRun({ patterns: [], output });
 const modules = modulesOf(file);
-let result: Pick<RunResult, 'build' | 'problem'> = {};
+let result: Pick<RunResult, 'build' | 'problem' | 'thrown'> = {};
 try {
   result = checked(((await import(pathToFileURL(file).href)) as { default?: unknown }).default);
 } catch (error) {
   // As Bun prints it: with the lines of the file around it
   console.error(error);
+  const at = placeOf(error, modules);
+  result = { thrown: { message: error instanceof Error ? error.message : String(error), ...(at && { at }) } };
 }
 process.send!({ modules, patterns: run.patterns, ...result } satisfies RunResult, undefined, undefined, () =>
   process.exit(0),

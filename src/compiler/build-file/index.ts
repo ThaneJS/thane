@@ -1,7 +1,7 @@
 /**
  * `thane/build`: what an app's build file imports. The build file is `build.ts` beside the entry (`src/build.ts`),
- * and says what a build writes that no route table and no folder holds: the pages of the routes with parameters, and
- * files whose text is worked out (a feed, a JSON file for each article). It runs in Bun on the machine that builds
+ * and says what a build writes that no route table and no folder holds: the pages of the routes with parameters, texts
+ * that come from somewhere else, and files whose content is worked out. It runs in Bun on the machine that builds
  * (run.ts), and nothing of it is in the app.
  *
  * The types of Bun and Node are not needed to write one: `filesIn()` reads files, `fetch` asks a server, and what
@@ -15,7 +15,7 @@ import { currentRun, sourcesIn } from './shared.js';
 /** The app's patterns with parameters; any string while its route types are not generated */
 type PatternWithParams = string extends RoutePatternWithParams
   ? string
-  : Extract<RoutePatternWithParams, `${string}:${string}`>;
+  : Extract<RoutePatternWithParams, `${string}:${string}` | `${string}/*`>;
 
 /** A value for each parameter of a pattern: `{ slug: 'first-steps' }` for `/docs/:slug` */
 type PageValues<P extends string> = string extends P
@@ -27,6 +27,12 @@ export interface BuildFile {
   readonly pages?: { readonly [P in PatternWithParams]?: readonly PageValues<P>[] };
   /** Files by their address in the site, each its text or its bytes: `{ '/feed.xml': feed }` */
   readonly files?: { readonly [address: `/${string}`]: string | Uint8Array };
+  /**
+   * Texts of the app by their place in its `content/` folder, each as Markdown with its front matter:
+   * `{ 'releases/2.0.md': text }` is `/releases/2.0`. A build uses one as if its file were there, and in the place of a
+   * file that is.
+   */
+  readonly texts?: { readonly [file: `${string}.md`]: string };
 }
 
 /** What a build writes besides the app: the default export of `src/build.ts` */
