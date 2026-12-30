@@ -214,7 +214,13 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
         ? [{ address, title, description: descriptionIn(tags), text: read?.text }]
         : [];
     });
-    return new Map([...readerFiles(content, others, site)].filter(([name]) => !isOwnFile(name)));
+    const parts = new Map(
+      pages.flatMap(({ address, file }) => {
+        const own = shown?.parts.get(file);
+        return own ? [[address, own] as const] : [];
+      }),
+    );
+    return new Map([...readerFiles(content, others, site, parts)].filter(([name]) => !isOwnFile(name)));
   };
 
   /** The pages of the routes, and the files of the app's build file and of its texts */
@@ -301,12 +307,14 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
 
     const routes: PrerenderPage[] = [];
     for (const { file, address, pattern, html: page, tags, component } of pages) {
-      const ofText = articles.get(address)?.scan.components.map(({ name }) => content!.components.get(name)!.filePath);
+      const article = articles.get(address);
+      const ofText = article?.scan.components.map(({ name }) => content!.components.get(name)!.filePath);
       const pageHtml = readerLinks(withPreloads(page, component, ofText), address);
       const route = address === pattern ? '/' + file.replace(/\/?index\.html$/, '') : address;
-      // A text has its Markdown from the build
-      const markdownFrom = texts?.site.origin && !articles.has(address) ? texts.site.origin : undefined;
-      routes.push({ route, file, tags, markdownFrom });
+      // A text has its Markdown from the build, but for what its components show
+      const markdownFrom = texts?.site.origin && !article ? texts.site.origin : undefined;
+      const partsFrom = ofText?.length && !article!.hidden ? texts!.site.origin : undefined;
+      routes.push({ route, file, tags, markdownFrom, partsFrom });
       if (file === 'index.html') root = pageHtml;
       else await writeOutput(file, pageHtml);
     }

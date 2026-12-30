@@ -96,11 +96,24 @@ export const siteNames = (tables: readonly RouteTableHead[], html: string): Site
   };
 };
 
+/** What a page shows, with its links to other texts leading to the Markdown of those; code stays as it is */
+const withCopies = (markdown: string, texts: ReadonlySet<string>, origin: string): string =>
+  markdown.replace(
+    /^ *(`{3,})[^]*?^ *\1|`+[^`]+`+|\]\(([^()\s#]+)(#[^()\s]*)?\)/gm,
+    (all, _fence, address?: string, hash = '') => {
+      const path = address?.startsWith(`${origin}/`) ? address.slice(origin.length) : undefined;
+      return path && texts.has(path) ? `](${origin}${markdownAddress(path)}${hash})` : all;
+    },
+  );
+
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 const fieldOf = ({ fields }: ContentArticle, name: string): string | undefined => fields[name] as string | undefined;
 
+/** What the components of a text show, as Markdown, by the text's address: known once `--prerender` has opened its page */
+type Shown = ReadonlyMap<string, readonly string[]>;
+
 /** An article as a file of Markdown of its own */
-const copyOf = (article: ContentArticle, origin: string): string => {
+const copyOf = (article: ContentArticle, origin: string, shown: Shown): string => {
   const { path, title, heading } = article;
   const facts = [
     `title: ${JSON.stringify(title)}`,
@@ -111,7 +124,7 @@ const copyOf = (article: ContentArticle, origin: string): string => {
     ...['date', 'updated'].flatMap((name) => (fieldOf(article, name) ? [`${name}: ${fieldOf(article, name)}`] : [])),
     ...(origin ? [`url: ${origin}${path}`] : []),
   ];
-  const text = articleMarkdown(article, origin);
+  const text = articleMarkdown(article, origin, shown.get(path));
   return `---\n${facts.join('\n')}\n---\n\n${heading ? '' : `# ${title}\n\n`}${text}\n`;
 };
 
@@ -179,7 +192,12 @@ const llmsText = (articles: readonly ContentArticle[], others: readonly OtherPag
 };
 
 /** `llms-full.txt`: every article whole, for a reader who wants all of them at once */
-const llmsFullText = (articles: readonly ContentArticle[], others: readonly OtherPage[], site: SiteNames): string => {
+const llmsFullText = (
+  articles: readonly ContentArticle[],
+  others: readonly OtherPage[],
+  site: SiteNames,
+  shown: Shown,
+): string => {
   const ofPages = others.flatMap((page) => {
     if (page.text === undefined) return [];
     const [title, ...rest] = textOfPage(page).split('\n');
@@ -189,7 +207,7 @@ const llmsFullText = (articles: readonly ContentArticle[], others: readonly Othe
   });
   const texts = byFolder(articles).flatMap(([, own]) =>
     own.map((article) => {
-      const text = articleMarkdown(article, site.origin);
+      const text = articleMarkdown(article, site.origin, shown.get(article.path));
       // Its title, and where it is, above the text without its first heading
       const body = article.heading
         ? text.replace(/^#[^\n]*(?:\n=+[ \t]*(?=\n|$))?|^[^\n]*\n=+[ \t]*/, '').trim()
@@ -250,13 +268,22 @@ export const datedArticles = ({ articles }: Content, site: SiteNames): ContentAr
   site.origin ? articles.filter((article) => !article.hidden && fieldOf(article, 'date')) : [];
 
 /** What a reader without the app gets */
-export const readerFiles = (content: Content, others: readonly OtherPage[], site: SiteNames): SiteFiles => {
+export const readerFiles = (
+  content: Content,
+  otherPages: readonly OtherPage[],
+  site: SiteNames,
+  shownParts: Shown = new Map(),
+): SiteFiles => {
   const files: SiteFiles = new Map();
   const open = content.articles.filter(({ hidden }) => !hidden);
   if (open.length === 0) return files;
-  for (const article of open) files.set(fileFor(markdownAddress(article.path)), copyOf(article, site.origin));
+  const texts = new Set(open.map((article) => article.path));
+  const linked = (markdown: string): string => withCopies(markdown, texts, site.origin);
+  const others = otherPages.map((page) => (page.text === undefined ? page : { ...page, text: linked(page.text) }));
+  const shown = new Map([...shownParts].map(([path, parts]) => [path, parts.map(linked)]));
+  for (const article of open) files.set(fileFor(markdownAddress(article.path)), copyOf(article, site.origin, shown));
   files.set(LLMS, llmsText(open, others, site));
-  files.set(LLMS_FULL, llmsFullText(open, others, site));
+  files.set(LLMS_FULL, llmsFullText(open, others, site, shown));
   for (const page of others) {
     if (page.text !== undefined) files.set(fileFor(markdownAddress(page.address)), copyOfPage(page, site.origin));
   }

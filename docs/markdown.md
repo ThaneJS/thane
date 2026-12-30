@@ -203,7 +203,11 @@ A search engine, a feed reader or an agent often runs no script. For them a prod
 | `/robots.txt`          | Where the sitemap is |
 
 The last three need the site's address, `siteUrl`, in the route table's `meta`; with it, the addresses in the others are
-whole as well. With `--prerender`, pages made of components alone are written as Markdown too, from what they show
+whole as well.
+
+With `--prerender` the build has seen each page, and the Markdown says what its components show: a chart that has a table
+is that table there, and tabs are each of their panels (`role="tabpanel"`) under its name. Without it, a component stands
+there as it is written, `<SalesChart year={2026} />`. Pages made of components alone are written as Markdown then too,
 without the navigation and the buttons.
 
 A file of your own with one of these names, in `public/` or from `src/build.ts`, takes the place of Thane's. A page that not

@@ -1,23 +1,35 @@
 /**
  * What a page shows, as Markdown: for a page of a site with texts (`thane/content`) that is made of components, and has
- * no text that its Markdown could be taken from. It runs in the page that the build has opened (prerender.ts), where the
- * browser says what is shown and what stands in a line, and it uses nothing from outside itself.
+ * no text that its Markdown could be taken from. With `ofParts` it gives what each component in the page's text shows. It
+ * runs in the page that the build has opened (prerender.ts), where the browser says what is shown and what stands in a
+ * line, and it uses nothing from outside itself.
  *
  * What is about the site and not about the page is left out: the navigation, and the header and the footer around the
- * content, or all that is outside `<main>` where there is one. So is what a reader cannot use: fields and buttons.
+ * content, or all that is outside `<main>` where there is one. So is what a reader cannot use: fields and buttons. A
+ * panel of tabs is there under its name, whether its tab is the chosen one or not.
  */
-export const pageMarkdown = (origin: string): string => {
+export const pageMarkdown = (origin: string, ofParts = false): string | string[] => {
   const SKIPPED =
     'script,style,noscript,template,svg,math,canvas,iframe,object,embed,video,audio,button,input,select,textarea,' +
-    'progress,meter,nav,[role=navigation],[role=banner],[role=contentinfo],[hidden],[aria-hidden=true]';
+    'progress,meter,nav,[role=navigation],[role=banner],[role=contentinfo],[role=tablist],[hidden],[aria-hidden=true]';
+  const PANEL = '[role=tabpanel]';
   const main = document.querySelector('main,[role=main]');
   const root = main ?? document.body;
 
   const isSkipped = (element: Element): boolean =>
-    element.matches(SKIPPED) ||
-    // The header and the footer of an article are part of it
-    (element.matches('header,footer') && !element.parentElement?.closest('main,article,section')) ||
-    getComputedStyle(element).display === 'none';
+    !element.matches(PANEL) &&
+    (element.matches(SKIPPED) ||
+      // The header and the footer of an article are part of it
+      (element.matches('header,footer') && !element.parentElement?.closest('main,article,section')) ||
+      getComputedStyle(element).display === 'none');
+  /** The name of a panel: that of its tab, or one of its own */
+  const nameOf = (panel: Element): string => {
+    const tabs = (panel.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .map((id) => id && document.getElementById(id));
+    const name = tabs.map((tab) => (tab ? tab.textContent : '')).join(' ') || panel.getAttribute('aria-label') || '';
+    return name.replace(/\s+/g, ' ').trim();
+  };
 
   const blocks = new Map<Element, boolean>();
   /** Whether an element is a part of its own, and no part of a line. The element of a component is what it holds */
@@ -25,7 +37,9 @@ export const pageMarkdown = (origin: string): string => {
     let block = blocks.get(element);
     if (block === undefined) {
       block =
-        !/^(inline|contents|ruby|none)/.test(getComputedStyle(element).display) || [...element.children].some(isBlock);
+        element.matches(PANEL) ||
+        !/^(inline|contents|ruby|none)/.test(getComputedStyle(element).display) ||
+        [...element.children].some(isBlock);
       blocks.set(element, block);
     }
     return block;
@@ -164,6 +178,10 @@ export const pageMarkdown = (origin: string): string => {
     if (tagName === 'TABLE') return tableOf(element);
     if (tagName === 'UL' || tagName === 'OL' || tagName === 'MENU') return listOf(element);
     const inside = blocksOf(element);
+    if (element.matches(PANEL) && inside.length > 0) {
+      const name = nameOf(element).replace(/[\\`*[\]<]/g, '\\$&');
+      return name ? [`**${name}**`, ...inside] : inside;
+    }
     if (tagName === 'BLOCKQUOTE') {
       return inside.length > 0
         ? [
@@ -201,5 +219,8 @@ export const pageMarkdown = (origin: string): string => {
     return [...parts, ...paragraph(line)];
   }
 
-  return blocksOf(root).join('\n\n');
+  if (!ofParts) return blocksOf(root).join('\n\n');
+  return [...document.querySelectorAll('[data-thane-part]')]
+    .filter((part) => !part.parentElement?.closest('[data-thane-part]'))
+    .map((part) => blocksOf(part).join('\n\n'));
 };

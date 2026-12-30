@@ -32,6 +32,8 @@ export interface PrerenderPage {
   tags?: readonly HeadTag[] | undefined;
   /** What stands before the route in the page's address, `https://example.com`, for one that is asked for as Markdown */
   markdownFrom?: string | undefined;
+  /** The same for a page whose text has components: what each of them shows is asked for as Markdown */
+  partsFrom?: string | undefined;
 }
 
 export interface PrerenderOptions {
@@ -52,6 +54,8 @@ export interface PrerenderResult {
   tags: Map<string, readonly HeadTag[] | null>;
   /** The page of each file written that was asked for as Markdown, and that a search engine may list */
   markdown: Map<string, { title: string; text: string }>;
+  /** What the components in the text of each file written show, as Markdown, for the pages that were asked for it */
+  parts: Map<string, readonly string[]>;
 }
 
 /** The page a host serves for the paths without a page of their own (a route with a parameter): the plain one */
@@ -161,6 +165,12 @@ interface Visit {
 const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
 
 /**
+ * Tells the page that a build has it open, as a browser tells one that it loads ahead of a visit. An app can wait there
+ * with an animation or a frame, and a script that counts visitors does so by itself.
+ */
+const PRERENDERING = `Object.defineProperty(Document.prototype, 'prerendering', { configurable: true, get: () => true });`;
+
+/**
  * Opens one page in the browser, waits until its app has started and it has come to rest, and reads it. A dialog
  * the page opens is closed at once. A page that stops answering the browser (a script that does not end, a request
  * it waits for without going on) gives no snapshot: it stays as the build wrote it, and a note says so.
@@ -170,7 +180,7 @@ const readPage = async (
   origin: string,
   path: string,
   isFile: (pathname: string) => boolean,
-  markdownFrom: string | undefined,
+  { markdownFrom, partsFrom }: PrerenderPage,
 ): Promise<Visit> => {
   const notes: string[] = [];
   const missing = new Map<string, string>();
@@ -285,6 +295,7 @@ const readPage = async (
     await tab.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
     await tab.send('Target.setAutoAttach', AUTO_ATTACH);
     await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: HELD_BACK });
+    await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: PRERENDERING });
     await tab.send('Page.navigate', { url: origin + path });
 
     const opened = Date.now();
@@ -325,12 +336,14 @@ const readPage = async (
     });
     if (exceptionDetails) throw new Error(`--prerender could not read ${path}: ${exceptionDetails.text}`);
     const snapshot = JSON.parse(result.value as string) as Snapshot;
-    if (markdownFrom !== undefined && snapshot.started) {
+    const from = markdownFrom ?? partsFrom;
+    if (from !== undefined && snapshot.started) {
       const { result: text } = await tab.send('Runtime.evaluate', {
-        expression: `(${pageMarkdown.toString()})(${JSON.stringify(markdownFrom)})`,
+        expression: `(${pageMarkdown.toString()})(${JSON.stringify(from)}, ${markdownFrom === undefined})`,
         returnByValue: true,
       });
       if (typeof text.value === 'string') snapshot.markdown = text.value;
+      else if (Array.isArray(text.value)) snapshot.parts = text.value as string[];
     }
     if (unanswered.size > 0) {
       const read = snapshot.started ? 'written' : 'read';
@@ -423,7 +436,7 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
       visits = await inTurns(
         pages,
         pagesAtOnce(availableParallelism()),
-        (page) => visitPage(browser, server.origin, basePath + page.route, isFile, page.markdownFrom),
+        (page) => visitPage(browser, server.origin, basePath + page.route, isFile, page),
         () => void browser.close(),
       );
     } finally {
@@ -450,6 +463,7 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
   const written: string[] = [];
   const tags: PrerenderResult['tags'] = new Map();
   const markdown: PrerenderResult['markdown'] = new Map();
+  const parts: PrerenderResult['parts'] = new Map();
   const keptStylesheets = new Set<string>();
   for (const [index, page] of pages.entries()) {
     const { snapshot, notes: said } = visits[index]!;
@@ -477,6 +491,7 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
     await writeFile(join(distDir, page.file), result.html, 'utf8');
     written.push(page.file);
     tags.set(page.file, head.tags);
+    if (snapshot.parts) parts.set(page.file, snapshot.parts);
   }
   for (const sheet of keptStylesheets) {
     notes.push(`${sheet}: too large to go into each page, so the pages wait for it before they paint`);
@@ -486,5 +501,5 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
   // root page stays as it was (a redirect from `/`): a host is told to serve it, so it is always there
   const root = plain.get('index.html');
   if (root !== undefined && !options.ownFallback) await writeFile(join(distDir, FALLBACK_PAGE), root, 'utf8');
-  return { written, notes, tags, markdown };
+  return { written, notes, tags, markdown, parts };
 };

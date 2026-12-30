@@ -19,7 +19,15 @@ import { BuildFileError } from '../build-file/build-file.js';
 import { CONTENT_ENTRY, CONTENT_FOLDER, contentFiles, inOrder, readArticles, type Article } from './articles.js';
 import type { TextProblem } from './front-matter.js';
 import { sizeOf } from './images.js';
-import { addressEdit, calloutProblems, markdownOf, render, type Rendered, type Size } from './render.js';
+import {
+  addressEdit,
+  calloutProblems,
+  componentEditsFor,
+  markdownOf,
+  render,
+  type Rendered,
+  type Size,
+} from './render.js';
 import type { WrittenAddress } from './scan.js';
 
 /** Where a link of a text leads */
@@ -424,9 +432,13 @@ const componentsNamed = async (
 
 /**
  * A text as Markdown for a reader without a browser, with its addresses made whole: a link to another text leads to
- * the Markdown of that one.
+ * the Markdown of that one. `shown` has what each of its components shows, where a build with `--prerender` has seen it.
  */
-export const articleMarkdown = ({ text, from, scan, targets }: ContentArticle, origin: string): string => {
+export const articleMarkdown = (
+  { text, from, scan, targets }: ContentArticle,
+  origin: string,
+  shown: readonly string[] = [],
+): string => {
   const edits = [...targets].flatMap(([link, target]) => {
     if (target.to === 'elsewhere') return [];
     if (target.to === 'site') return target.address[0] === '/' ? [addressEdit(link, origin + target.address)] : [];
@@ -435,7 +447,7 @@ export const articleMarkdown = ({ text, from, scan, targets }: ContentArticle, o
     const path = article.hidden ? article.path : markdownAddress(article.path);
     return [addressEdit(link, origin + path + (hash && `#${hash}`))];
   });
-  return markdownOf(text, from, scan, edits);
+  return markdownOf(text, from, scan, [...componentEditsFor(text, scan, shown), ...edits]);
 };
 
 /** The address of the Markdown of a page: `/docs/start.md`, and `/index.md` for `/` */

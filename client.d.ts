@@ -13,3 +13,11 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface Document {
+  /**
+   * True while nobody looks at the page yet: `thane build --prerender` has it open, or a browser that loads the page a
+   * visitor is likely to open next. A browser that does not know it says undefined.
+   */
+  readonly prerendering: boolean;
+}

@@ -86,9 +86,9 @@ describe('components in a text', () => {
   });
 
   test('on a line of its own it is a part of its own, in a line it is in the paragraph', () => {
-    expect(html('<Chart />')).toBe('<Chart data-part></Chart>');
-    expect(html('Costs <Price /> now.')).toBe('<p>Costs <Price data-part></Price> now.</p>');
-    expect(html('- <Price />')).toContain('<li>\n<Price data-part></Price>\n</li>');
+    expect(html('<Chart />')).toBe('<Chart data-thane-part></Chart>');
+    expect(html('Costs <Price /> now.')).toBe('<p>Costs <Price data-thane-part></Price> now.</p>');
+    expect(html('- <Price />')).toContain('<li>\n<Price data-thane-part></Price>\n</li>');
   });
 
   test('what is between the tags is a text of its own, and a part of the page’s contents', () => {
@@ -102,9 +102,9 @@ describe('components in a text', () => {
   test('the name of a component is one element in the page, and a reader without scripts gets its text', () => {
     const { body } = rendered('<Box>\n\nInside.\n\n</Box>\n\nCosts <Price />.');
     const named: Body = withElements(body, (name) => `x-${name.toLowerCase()}`);
-    expect(named.html).toContain('<x-box data-part></x-box>');
+    expect(named.html).toContain('<x-box data-thane-part></x-box>');
     expect(plainHtml(body)).toContain('<p>Inside.</p>');
-    expect(plainHtml(body)).not.toContain('data-part');
+    expect(plainHtml(body)).not.toContain('data-thane-part');
   });
 
   test('a tag in code, with a backslash, or of HTML is no component', () => {

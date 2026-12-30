@@ -151,7 +151,7 @@ interface RenderOptions {
   sizes: ReadonlyMap<string, Size>;
 }
 
-/** The text from `from` on as HTML, with a tag of its name for each component in it: `<SalesChart data-part>` */
+/** The text from `from` on as HTML, with a tag of its name for each component in it: `<SalesChart data-thane-part>` */
 export const render = (text: string, from: number, scan: Scan, options: RenderOptions): Rendered => {
   const source = edited(text, from, [...forReader(scan), ...options.edits]);
   const html = toHtml(source)
@@ -195,7 +195,7 @@ export const render = (text: string, from: number, scan: Scan, options: RenderOp
       } else if (open.at(-1)!.component === number) {
         const { name, props } = scan.components[number]!;
         const children = bodyOf(open.pop()!);
-        put(`<${name} data-part></${name}>`);
+        put(`<${name} data-thane-part></${name}>`);
         open.at(-1)!.parts.push(children.html ? [name, props, children] : [name, props]);
       }
       continue;
@@ -275,11 +275,11 @@ export const render = (text: string, from: number, scan: Scan, options: RenderOp
   return { body: bodyOf(open[0]!), headings, ids };
 };
 
-const PART = /<([A-Z]\w*) data-part><\/\1>/g;
+const PART = /<([A-Z]\w*) data-thane-part><\/\1>/g;
 
 /** A body as the app gets it, with the element that each component is mounted in */
 export const withElements = ({ html, parts }: Body, elementOf: (component: string) => string): Body => ({
-  html: html.replace(PART, (_, name: string) => `<${elementOf(name)} data-part></${elementOf(name)}>`),
+  html: html.replace(PART, (_, name: string) => `<${elementOf(name)} data-thane-part></${elementOf(name)}>`),
   ...(parts && {
     parts: parts.map(([name, props, children]): Part =>
       children ? [name, props, withElements(children, elementOf)] : [name, props],
@@ -308,6 +308,35 @@ const withoutComments = (text: string, comments: Scan['comments']): Edit[] => {
     const stands = text.slice(Math.max(above, goesOn), start).trim() === '' && emptyBelow.test(text);
     if (stands) goesOn = emptyBelow.lastIndex;
     return { start, end: stands ? goesOn : end, text: '' };
+  });
+};
+
+/** The components of a text that are in no other one */
+export const outerComponents = ({ components }: Scan): ComponentUse[] => {
+  let end = 0;
+  return components.filter((use) => {
+    if (use.start < end) return false;
+    end = use.closing?.end ?? use.end;
+    return true;
+  });
+};
+
+/**
+ * Puts what each component shows in its place, as Markdown. One that shows nothing to read, a game or a form, stays as it
+ * is written: its name says that something is there.
+ */
+export const componentEditsFor = (text: string, scan: Scan, shown: readonly string[]): Edit[] => {
+  const outer = outerComponents(scan);
+  // The page shows the text another way than once
+  if (outer.length !== shown.length) return [];
+  return outer.flatMap(({ start, end, closing, block, prefix }, i) => {
+    if (!shown[i]) return [];
+    if (!block) return [{ start, end: closing?.end ?? end, text: shown[i].replace(/\\?\n+/g, ' ') }];
+    const after = closing?.end ?? end;
+    // A paragraph right above or below it is no part of it
+    const above = /\n[ \t>]*\S[^\n]*\n[ \t>]*$/.test(`\n${text.slice(0, start)}`) ? `\n${prefix}` : '';
+    const below = /^[ \t]*\n[ \t>]*[^\s>]/.test(text.slice(after)) ? `\n${prefix}` : '';
+    return [{ start, end: after, text: above + shown[i].replace(/\n/g, `\n${prefix}`) + below }];
   });
 };
 

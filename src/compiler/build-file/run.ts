@@ -4,7 +4,7 @@
  * imports as they are now, and so that nothing the file does reaches the build.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, normalize } from 'node:path';
+import { dirname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { BuildFile } from './index.js';
 import { startRun } from './shared.js';
@@ -108,9 +108,11 @@ const checked = (build: unknown): Pick<RunResult, 'build' | 'problem'> => {
 const placeOf = (error: unknown, modules: string[]): BuildFilePlace | undefined => {
   const { position, stack = '' } = Object(error) as { position?: BuildFilePlace | null; stack?: string };
   if (position?.file) return { file: position.file, line: position.line, column: position.column };
-  for (const [, file, line, column] of stack.matchAll(/\(?((?:[A-Za-z]:)?[^\s():]+(?: [^():]+)*):(\d+):(\d+)\)?$/gm)) {
-    const module = modules.find((one) => one === normalize(file!));
-    if (module) return { file: module, line: Number(line), column: Number(column) };
+  for (const frame of stack.replaceAll('/', sep).split('\n')) {
+    for (const file of modules) {
+      const [, line, column] = /^:(\d+):(\d+)/.exec(frame.split(file)[1] ?? '') ?? [];
+      if (line) return { file, line: Number(line), column: Number(column) };
+    }
   }
   return undefined;
 };

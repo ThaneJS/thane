@@ -233,6 +233,7 @@ mount(Shell, { routes: Routes });
           notes: [],
           tags: new Map(),
           markdown: new Map(),
+          parts: new Map(),
         }));
     try {
       await runBuild(createTestBuildConfig(project, { isProd: true, sourcemap: false, ...build, prerender: true }));

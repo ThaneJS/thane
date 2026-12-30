@@ -134,13 +134,11 @@ const fragmentOf = ({ html, parts }: Body, loaded: ReadonlyMap<string, Component
   const fragment: CompiledFragment = { t: __T(html) };
   if (parts) {
     fragment.b = ({ root, place }, _elements, cleanups: Cleanups) => {
-      const hosts = [...root.querySelectorAll<HTMLElement>('[data-part]')];
+      const hosts = [...root.querySelectorAll<HTMLElement>('[data-thane-part]')];
       place();
       parts.forEach(([name, props, children], i) => {
-        const host = hosts[i]!;
-        host.removeAttribute('data-part');
         cleanups.push(
-          loaded.get(name)!.__f(host, children ? { ...props, children: fragmentOf(children, loaded) } : props),
+          loaded.get(name)!.__f(hosts[i]!, children ? { ...props, children: fragmentOf(children, loaded) } : props),
         );
       });
     };

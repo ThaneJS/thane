@@ -58,10 +58,9 @@ test.describe('a page shows its text', () => {
     await expect(cups).toHaveText('Cups: 3');
 
     await expect(page.locator('.box-heading')).toHaveText('Remember');
-    await expect(page.locator('.box p')).toHaveText('Tea is hot. Here is Inside: 0 in a line.');
+    await expect(page.locator('.box > p')).toHaveText('Tea is hot. Here is Inside: 0 in a line.');
     await page.locator('.box button').click();
     await expect(page.locator('.box button')).toHaveText('Inside: 1');
-    await expect(page.locator('[data-part]')).toHaveCount(0);
 
     await page.getByRole('link', { name: 'About' }).click();
     await expect(page.locator('h1')).toHaveText('About us');
@@ -225,9 +224,20 @@ test.describe('a reader without scripts', () => {
     expect(copy).toMatch(/^---\ntitle: "First steps"\n/);
     expect(copy).toContain('[the guide](https://tea.example/docs/guide/leaves.md#green-tea)');
     expect(copy).not.toContain('for nobody else');
+    // A component stands there as it is written, and with what it shows once a build has seen that
+    expect(copy).toContain('## Pour it\n\n<TeaCounter label="Cups" start={2} />\n\n');
+    expect(copy).toContain(
+      isPrerendered()
+        ? '/>\n\n**Remember**\n\nTea is *hot*. Here is in a line.\n\n**With milk**\n\n' +
+            'First the [tea](https://tea.example/docs/guide/leaves.md#green-tea).\n\n' +
+            '**With lemon**\n\n```ts\nsqueeze(lemon);\n```\n\n| Tea   | Minutes |'
+        : '<TeaBox heading="Remember">\n\nTea is _hot_. Here is <TeaCounter label="Inside" /> in a line.\n\n</TeaBox>',
+    );
     const list = await (await request.get('/llms.txt')).text();
     expect(list).toContain('- [First steps](https://tea.example/docs/first-steps.md): Make your first cup');
-    expect(await (await request.get('/llms-full.txt')).text()).toContain('Two minutes. Back to the');
+    const whole = await (await request.get('/llms-full.txt')).text();
+    expect(whole).toContain('Two minutes. Back to the');
+    expect(whole.includes('**With lemon**')).toBe(isPrerendered());
     expect(await (await request.get('/feed.xml')).text()).toContain('<link>https://tea.example/blog/first-cup</link>');
     expect(list).toContain('- [Prices](https://tea.example/docs/prices.md)');
     if (!isDevelopment()) expect(list).not.toContain('unfinished');
@@ -240,7 +250,7 @@ test.describe('a reader without scripts', () => {
     expect(tour).toBe(
       '---\ntitle: "The tour"\ndescription: "A page without a text"\nurl: https://tea.example/tour\n---\n\n' +
         '# The *tour*\n\nTea in 3 leaves, **made** with `signal()`.\n\n' +
-        '## [First steps](https://tea.example/docs/first-steps)\n\nMake a cup.\n',
+        '## [First steps](https://tea.example/docs/first-steps.md)\n\nMake a cup.\n',
     );
     expect(await (await request.get('/tour')).text()).toContain(
       '<link rel="alternate" type="text/markdown" href="https://tea.example/tour.md">',
@@ -294,6 +304,17 @@ test.describe('a page as Markdown', () => {
       <footer>Foot</footer><script>f</script>`,
     );
     expect(text).toBe('## Post\n\na\n\nb');
+  });
+
+  test('with every panel of its tabs, each under its name', async ({ page }) => {
+    const text = await markdownOf(
+      page,
+      `<main><div role="tablist"><a role="tab" id="one" href="#x">np<b>m</b></a><button role="tab" id="two">bun</button></div>
+      <div role="tabpanel" aria-labelledby="one"><pre>npm i</pre></div>
+      <div role="tabpanel" aria-labelledby="two" hidden><pre>bun i</pre><p hidden>no</p></div>
+      <div role="tabpanel" hidden>Without a name</div><div role="tabpanel" aria-label="Empty"></div></main>`,
+    );
+    expect(text).toBe('**npm**\n\n```\nnpm i\n```\n\n**bun**\n\n```\nbun i\n```\n\nWithout a name');
   });
 });
 

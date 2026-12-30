@@ -56,6 +56,20 @@ test.describe('what a prerendered page holds', () => {
     expect(home).not.toContain('pr-about-title');
   });
 
+  test('what the app says to the build alone, and a shadow root that may be written', async ({ request, browser }) => {
+    expect(await (await request.get('/about')).text()).toMatch(/<p class="pr-seen">(<!---->)?Seen by the build</);
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(new URL('/about', test.info().project.use.baseURL).href);
+    await expect(page.locator('.pr-card b')).toHaveText('In its shadow');
+    await expect(page.locator('.pr-card b')).toHaveCSS('color', 'rgb(9, 8, 7)');
+    await context.close();
+    const visit = await browser.newPage();
+    await visit.goto(new URL('/about', test.info().project.use.baseURL).href);
+    await expect(visit.locator('.pr-seen')).toHaveText('Seen by a visitor');
+    await visit.close();
+  });
+
   test('a page is written as the app shows it while its data loads', async ({ request }) => {
     const home = await (await request.get('/')).text();
     expect(home).toContain('<p class="pr-tip-loading">Loading tip</p>');

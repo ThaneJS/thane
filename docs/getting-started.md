@@ -270,7 +270,8 @@ bun run build
 
 `dist/` is then the whole app, as files for any static host. Have the host answer an address that is no file with
 `index.html`. `bun run serve` shows the same build on your machine, and `thane build --prod --prerender` also writes
-the content of each page into its file.
+the content of each page into its file. `document.prerendering` is `true` while the build has a page open, as in a browser
+that loads a page ahead of a visit: `when(!document.prerendering, …)` keeps a video or a map out of the file.
 
 A route with parameters (`/people/:id`) has as many pages as its data. Which ones the build writes, and files that code
 makes, are in `src/build.ts`. (The pages of [texts](#texts) need nothing there, and

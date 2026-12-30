@@ -12,7 +12,7 @@ import type { HeadTag } from '../../../runtime/router-head.js';
 export interface Snapshot {
   /** The path the page was at when it was read: another one than it was opened at when the app left it */
   path: string;
-  /** What `<body>` holds */
+  /** What `<body>` holds, with the shadow roots that were made `serializable` */
   body: string;
   /** The attributes of `<body>` */
   attributes: Array<[name: string, value: string]>;
@@ -37,6 +37,8 @@ export interface Snapshot {
   shown: boolean;
   /** What the page shows, as Markdown, where the build asked for it */
   markdown?: string;
+  /** What each component of the page's text shows, as Markdown, where the build asked for it */
+  parts?: string[];
 }
 
 /**
@@ -86,7 +88,7 @@ export const READ_PAGE = `(() => {
     route,
     started,
     shown,
-    body: document.body.innerHTML,
+    body: document.body.getHTML?.({ serializableShadowRoots: true }) ?? document.body.innerHTML,
     attributes: [...document.body.attributes].map((attribute) => [attribute.name, attribute.value]),
     css: [...document.adoptedStyleSheets]
       .map((sheet) => sheet.thaneCss ?? [...sheet.cssRules].map((rule) => rule.cssText).join('\\n'))
