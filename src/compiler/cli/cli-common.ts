@@ -3,7 +3,8 @@ import { basename, dirname, resolve } from 'node:path';
 import { flattenDiagnosticMessage } from 'typescript/sync';
 import { readConfigFile } from '../typescript.js';
 import type { CLIOptions, BuildConfig, ThaneBuildOptions, ThaneConfigFile } from './types.js';
-import { runBuild } from './build.js';
+import { runBuild, textsOf } from './build.js';
+import { createBuildFileReader } from '../build-file/build-file.js';
 import { formatCheck, runCheck } from './check.js';
 import { ErrorCode, ReportedFailure } from '../errors.js';
 import { allRules } from '../plugins/thane-linter/rules/index.js';
@@ -512,7 +513,10 @@ export async function cliMain(): Promise<void> {
   }
 
   if (cliOptions.command === 'types') {
-    const generatedCount = await syncProjectTypes(process.cwd());
+    const root = process.cwd();
+    const entryPoints = [cliOptions.entry ?? './src/main.ts'];
+    const buildFile = createBuildFileReader({ entryPoints, projectRoot: root, outDir: 'dist', watch: false });
+    const generatedCount = await syncProjectTypes(root, () => textsOf(buildFile, entryPoints, 'project'));
     if (generatedCount > 0) {
       logger.info('types-sync', `Generated hidden type file(s) for ${generatedCount} route table(s)`);
     }

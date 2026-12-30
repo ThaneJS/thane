@@ -195,6 +195,21 @@ describe('a route for a whole folder of addresses', () => {
     expect(at('/docs/*')).toEqual(['/docs/*', { '*': '*' }]);
   });
 
+  test('may be every address that no other route has', () => {
+    const all: RoutesMap = { '/*': stubRoute('Texts'), '/docs/api/*': stubRoute('API'), '/play': stubRoute('Play') };
+    const texts = (path: string) => {
+      const match = matchRoute(path, all)!;
+      return [match.pattern, match.params['*']];
+    };
+    expect(texts('/')).toEqual(['/*', '']);
+    expect(texts('/docs/start/')).toEqual(['/*', 'docs/start']);
+    expect(texts('/docs/api/signal')).toEqual(['/docs/api/*', 'signal']);
+    expect(texts('/play')).toEqual(['/play', undefined]);
+    const fill = href as (pattern: string, params: Record<string, string>) => string;
+    expect(fill('/*', { '*': 'docs/a b' })).toBe('/docs/a%20b');
+    expect(fill('/*', { '*': '' })).toBe('/');
+  });
+
   test('is filled in by href(), each part encoded, and read back the same', () => {
     const fill = href as (pattern: string, params: Record<string, string>) => string;
     expect(fill('/docs/*', { '*': 'guide/a b' })).toBe('/docs/guide/a%20b');

@@ -51,7 +51,8 @@ export const pageAddress = (pattern: string, params: Readonly<Record<string, str
         name === '*' ? params[name]!.split('/').map(write).join('/') : write(params[name]!),
       )
       .replace(/\/$/, '');
-  return { address: filled(encodeURIComponent), folder: filled((value) => value).slice(1) };
+  // `/*` has the first page of the site too
+  return { address: filled(encodeURIComponent) || '/', folder: filled((value) => value).slice(1) };
 };
 
 /**

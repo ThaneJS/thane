@@ -23,6 +23,8 @@ describe('the page of a route with parameters', () => {
       folder: 'docs/guide/a b',
     });
     expect(pageAddress('/docs/*', { '*': '' })).toEqual({ address: '/docs', folder: 'docs' });
+    expect(pageAddress('/*', { '*': 'docs/a' })).toEqual({ address: '/docs/a', folder: 'docs/a' });
+    expect(pageAddress('/*', { '*': '' })).toEqual({ address: '/', folder: '' });
     expect(() => pageAddress('/docs/*', { '*': 'a/../b' })).toThrow('whose "*" is a step in a path');
     expect(() => pageAddress('/docs/*', {})).toThrow('and no value for "*"');
   });

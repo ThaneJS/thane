@@ -65,7 +65,8 @@ them.
 | `content/docs/guide/signals.md` | `/docs/guide/signals` |
 
 A route that says more goes first: with `/docs` or `/docs/:slug` in the table too, those pages show what is theirs, and
-`/docs/*` the rest.
+`/docs/*` the rest. A site whose pages are mostly texts has one route for all of them, `/*`: its page shows every text, and
+the routes beside it, `/playground`, what is theirs.
 
 ## Fields
 
@@ -94,7 +95,8 @@ A field that the route table's `customMeta` names becomes a tag of the page's he
 GitHub's Markdown: tables, task lists, struck text and bare addresses too. And:
 
 - **Links to other texts** name the file, `[Signals](signals.md)` or `[Effects](../guide/signals.md#effects)`, so they work in
-  an editor and on GitHub as well. The build writes the address.
+  an editor and on GitHub as well. The build writes the address. A link to a page or a file of the site is its address:
+  `[Playground](/playground)`, `[As data](/errors.json)`.
 - **Images** stand beside the text, `![A chart](./chart.png)`, or in `public/`. The page knows their size before they have
   loaded, so nothing moves.
 - **Code** is coloured by the build, with no script in the page. A title and lines to point at go after the language:
@@ -183,8 +185,8 @@ from.
 
 ## What the Build Checks
 
-A text fails the build, with its file and line, when it says something that is not so: a link to a text, a heading or an
-image that is not there, a component or a prop that does not exist, a text that no route shows, a date that is no date, a
+A text fails the build, with its file and line, when it says something that is not so: a link to a text, a heading, a file or
+an image that is not there, a component or a prop that does not exist, a text that no route shows, a date that is no date, a
 misspelled field, a block of code that never ends. The entries are [THANE440](lint-rules.md#thane440) to
 [THANE444](lint-rules.md#thane444). `thane check` finds all of them without building.
 

@@ -117,8 +117,14 @@ const routeTypesOf = async (
  * Generate hidden .thane type files for every tsconfig project inside `projectRoot`.
  * Files outside the root are never scanned, so building one project cannot write
  * generated types into another.
+ *
+ * `made` gives the texts that the project's build file makes, or null when the file did not say: their fields are then
+ * those of the time before.
  */
-export const syncProjectTypes = async (projectRoot: string = process.cwd()): Promise<number> => {
+export const syncProjectTypes = async (
+  projectRoot: string = process.cwd(),
+  made: () => Promise<Readonly<Record<string, string>> | null> = async () => ({}),
+): Promise<number> => {
   projectRoot = path.resolve(projectRoot);
   const tsFiles = await collectFilesRecursively(
     projectRoot,
@@ -169,9 +175,11 @@ export const syncProjectTypes = async (projectRoot: string = process.cwd()): Pro
     const cached = await Promise.all(sources.map(({ file }) => sourceCache.get(file)));
     if (!cached.some((one) => one?.source.includes(CONTENT_ENTRY))) continue;
     const generated = path.join(owner, GENERATED_ROOT_DIR, GENERATED_TYPES_DIR, GENERATED_CONTENT_FILE_NAME);
-    const articles = await readArticles(path.join(owner, CONTENT_FOLDER));
-    const nameOf = (file: string): string => path.relative(owner, file).split(path.sep).join('/');
     stale.delete(generated);
+    const texts = owner === projectRoot ? await made() : {};
+    if (texts === null && existsSync(generated)) continue;
+    const articles = await readArticles(path.join(owner, CONTENT_FOLDER), texts ?? {});
+    const nameOf = (file: string): string => path.relative(owner, file).split(path.sep).join('/');
     await writeIfChanged(owner, generated, contentTypes(articles, patterns.get(owner) ?? [], nameOf));
   }
 

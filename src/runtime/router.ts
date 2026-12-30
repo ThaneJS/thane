@@ -101,15 +101,17 @@ declare global {
 /**
  * Converts a route pattern like `/users/:id/posts/:postId` into
  * a template literal type `/users/${string}/posts/${string}`.
- * Static routes like `/about` remain exact literal types. `/docs/*` is `/docs` and every path below it.
+ * Static routes like `/about` remain exact literal types. `/docs/*` is `/docs` and every path below it, and `/*` every path.
  */
-export type RouteToPath<T extends string> = T extends `${infer Folder}/*`
-  ? RouteToPath<Folder> | `${RouteToPath<Folder>}/${string}`
-  : T extends `${infer Before}:${infer _Param}/${infer After}`
-    ? `${Before}${string}/${RouteToPath<After>}`
-    : T extends `${infer Before}:${infer _Param}`
-      ? `${Before}${string}`
-      : T;
+export type RouteToPath<T extends string> = T extends '/*'
+  ? `/${string}`
+  : T extends `${infer Folder}/*`
+    ? RouteToPath<Folder> | `${RouteToPath<Folder>}/${string}`
+    : T extends `${infer Before}:${infer _Param}/${infer After}`
+      ? `${Before}${string}/${RouteToPath<After>}`
+      : T extends `${infer Before}:${infer _Param}`
+        ? `${Before}${string}`
+        : T;
 
 /** Extracts all parameter names from all route patterns. The one of `/docs/*` is `*`. */
 export type ExtractRouteParams<T extends string> = T extends `${infer Folder}/*`
@@ -377,18 +379,34 @@ type ValidateRoutes<T, C extends CustomMetaFields> = {
       : K extends `/:${string}`
         ? never
         : [WrongStar<K>] extends [never]
-          ? K extends `/${string}`
-            ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
-            : NoPath
+          ? K extends '/*'
+            ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckEveryAddress<T[K]>
+            : K extends `/${string}`
+              ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
+              : NoPath
           : WrongStar<K>;
 };
 
-/** What the type checker shows for a `*` that is not all of a pattern's last part, or that stands for every address */
+/** What the type checker shows for a `*` that is not all of a pattern's last part */
 type WrongStar<K> = K extends `${infer Above}*${infer Below}`
-  ? [Above, Below] extends [`/${string}/`, '']
+  ? [Above, Below] extends [`/${string}/` | '/', '']
     ? never
-    : "A '*' ends a route's path, after a folder: '/docs/*' is /docs and every address below it. An address that no route has shows 'notFound'."
+    : "A '*' ends a route's path, after a slash: '/docs/*' is /docs and every address below it, and '/*' is every address that no other route has."
   : never;
+
+/**
+ * What the type checker shows for a component of `/*` that loads nothing: it would show at every address there is not,
+ * in the place of the `notFound` page and with the head of one that is there
+ */
+type EveryAddress =
+  "'/*' is every address, so its page has a load, which gives null where there is nothing: definePage('/*', loadArticle, …). For a page that is not there, write the route 'notFound'.";
+type CheckEveryAddress<R> = R extends { component: infer Comp }
+  ? 0 extends 1 & Loaded<Comp>
+    ? unknown
+    : Loaded<Comp> extends Page<'/*'>
+      ? unknown
+      : { component: Comp extends () => Promise<unknown> ? () => Promise<EveryAddress> : EveryAddress }
+  : unknown;
 
 /** What the type checker shows for a key that is neither a path nor one of the three names */
 type NoPath =
@@ -686,10 +704,16 @@ export const markActiveLinks = (): void => {
 /** The current path, as a signal: `${currentPath()}` in a template follows it */
 export const currentPath: ReadonlySignal<string> = _currentPath;
 
-/** A pattern for isActive(): a route's, or one ending in `/*`, for the route and every path below it */
+/**
+ * A pattern for isActive(): a route's, or one ending in `/*`, for the route and every path below it. A route of a folder
+ * has folders of its own: with `/docs/*`, `isActive('/docs/guide/*')`
+ */
 type ActivePattern = [RegisteredRoutePatterns] extends [never]
   ? string
-  : RegisteredRoutePatterns | `${Exclude<RegisteredRoutePatterns, `${string}/*`>}/*` | '/*';
+  : | RegisteredRoutePatterns
+    | `${Exclude<RegisteredRoutePatterns, '/' | `${string}/*`>}/*`
+    | RouteToPath<Extract<RegisteredRoutePatterns, `${string}/*`>>
+    | '/*';
 
 /** Whether a path has the segments of a pattern: its own as the address has them or as they read (`/über` is `/%C3%BCber` there) */
 const sameSegments = (parts: string[], segments: string[]): boolean =>
@@ -1147,7 +1171,7 @@ const fillParams = (pattern: string, params: Record<string, string | number | bo
         `[thane-router] The "*" of the route "${pattern}" is "${below}", with a part that is empty, "." or "..": such an address is another route's.`,
       );
     }
-    path = path.slice(0, -2) + (below && '/' + below.split('/').map(encodeURIComponent).join('/'));
+    path = path.slice(0, -2) + (below && '/' + below.split('/').map(encodeURIComponent).join('/')) || '/';
   }
   // The other values are search values, in the query: a flag that is on as the bare name, one that is off left out
   if (typeof __THANE_SEARCH__ === 'undefined' || __THANE_SEARCH__) {

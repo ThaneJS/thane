@@ -242,8 +242,8 @@ import { loadArticle } from 'thane/content';
 export const DocPage = definePage('/docs/*', loadArticle, ({ data }) => html`<h1>${data.title}</h1>${data.body}`);
 ```
 
-That page's text is Markdown: `content/docs/start.md` is `/docs/start` (`index.md`: `/docs`). Its front matter
-(`title`, `description`, `date`, `order`, `draft`, your own) fills the head and is typed in `data`;
+Its text is Markdown: `content/docs/start.md` is `/docs/start` (`index.md`: `/docs`); `/*` shows all. Its front matter
+(`title`, `description`, `date`, `order`, `draft`, your own) fills the head and, typed, `data`;
 `listArticles('/docs')` lists them. A link is `[Next](next.md#install)`, a component `<Chart year={2026} />`. The build
 writes `.md` copies, `llms.txt`, a feed.
 

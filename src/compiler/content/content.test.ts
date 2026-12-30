@@ -183,6 +183,49 @@ describe('the texts of the build file', () => {
     expect(read('docs/one/index.html')).toContain('Even more.');
   }, 60_000);
 
+  test('have the fields that a page reads', async () => {
+    const template = '<p>${data.level.toFixed()}</p><p>${data.extra.length}</p>';
+    const pages = PAGES.replace(page('/docs/:slug', 'DocPage'), page('/docs/:slug', 'DocPage', template));
+    const [first, ...rest] = await found({
+      ...BUILD(
+        "'docs/one.md': '---\\ntitle: One\\nlevel: 1\\n---\\n\\n## In two\\n', 'docs/two.md': '---\\ntitle: Two\\nlevel: 2\\nextra: more\\n---\\n\\n## In two\\n', 'docs/three.md': '---\\ntitle: Three\\nlevel: 3\\n---\\n'",
+      ),
+      'src/pages.ts': pages,
+    });
+    expect(first).toBe("TS18048 'data.extra' is possibly 'undefined'.");
+    expect(rest).toEqual([]);
+  }, 60_000);
+
+  test('a link leads to a file that the build writes, and to no other', async () => {
+    const links = [
+      '/feed.xml',
+      '/robots.txt',
+      '/sitemap.xml',
+      '/llms.txt',
+      '/docs/one.md',
+      '/index.md',
+      '/data.json',
+      '/apps/one/',
+      '/none.json',
+      '/apps/two/',
+      '/members.md',
+    ];
+    const text = `# To\n\n${links.map((link) => `[A](${link})`).join(' ')}\n`;
+    const app = {
+      'content/docs/to.md': text,
+      'src/build.ts':
+        "import { defineBuild } from 'thane/build';\nexport default defineBuild({ files: { '/data.json': '{}', '/apps/one/index.html': '<p>One</p>' } });\n",
+    };
+    expect((await found(app)).map((one) => /`([^`]*)`/.exec(one)![1])).toEqual([
+      '/none.json',
+      '/apps/two/',
+      '/members.md',
+    ]);
+    // An app without an address of its own has no feed, sitemap or robots.txt
+    const { 'content/docs/to.md': own } = app;
+    expect(await found({ 'content/docs/to.md': own, 'src/routes.ts': routes('{}') })).toHaveLength(8);
+  }, 60_000);
+
   test('are known to a check, with their fields', async () => {
     const template = '<p>${data.date.length}</p>';
     const pages = PAGES.replace(page('/docs/:slug', 'DocPage'), page('/docs/:slug', 'DocPage', template));
@@ -278,6 +321,24 @@ describe('a check', () => {
       ['docs/index.html', 'docs/guide/deep/index.html', 'docs/one/index.html'].filter((file) => !has(file)),
     ).toEqual([]);
     expect(read('docs/guide/deep/index.html')).toContain('<a href="/docs/one">Up</a>, <a href="/docs">All</a>');
+  }, 60_000);
+
+  test('takes one route for all of them, and a page of its own for a route that says more', async () => {
+    const more = {
+      'content/about.md': '---\ntitle: About\n---\n\n[Up](index.md), [one](docs/one.md), [data](/data.json)\n',
+      'src/build.ts':
+        "import { defineBuild } from 'thane/build';\nexport default defineBuild({ files: { '/data.json': '{}' } });\n",
+      'src/pages.ts': PAGES.replace(page('/', 'HomePage'), page('/*', 'HomePage')),
+      'src/routes.ts': routes().replace("'/': {", "'/*': {"),
+    };
+    expect(await found(more)).toEqual([]);
+    const { read } = await build(more);
+    expect(read('index.html')).toContain('<a href="/docs/one">one</a>');
+    expect(read('about/index.html')).toContain('<title>About | X</title>');
+    expect(read('docs/one/index.html')).toContain('<title>One | X</title>');
+    expect(await found({ ...more, 'content/about.md': '# About\n\n[Gone](/gone)\n' })).toEqual([
+      'THANE442 The link to `/gone` goes nowhere: no text has that address.',
+    ]);
   }, 60_000);
 
   test('says which route a text needs', async () => {

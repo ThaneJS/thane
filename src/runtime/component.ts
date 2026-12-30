@@ -207,7 +207,7 @@ export function defineComponent(): never {
 export function definePage<const Pattern extends PagePattern>(
   pattern: Pattern,
   setup: (ctx: PageContext<Pattern>) => ComponentReturnType | Fragment,
-): Page<Pattern>;
+): Pattern extends '/*' ? Component<{}> : Page<Pattern>;
 /**
  * Define a page that shows loaded data. `load` gets the route and a signal that aborts when the visitor goes
  * elsewhere meanwhile, and the setup gets what it returned as `data`. The page on screen stays until the load is

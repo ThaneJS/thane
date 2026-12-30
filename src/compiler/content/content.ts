@@ -70,6 +70,8 @@ export interface ContentOptions {
   base: string;
   /** The texts that the app's build file gives, by their names in the content folder */
   made: () => Promise<Readonly<Record<string, string>>>;
+  /** The addresses of the files that it gives; null when nothing may be run to find out */
+  given: () => Promise<ReadonlySet<string> | null>;
   /** The folders that are copied into the output, each with the address it is copied to */
   copied: { folder: string; address: string }[];
 }
@@ -137,17 +139,23 @@ const readApp = async (
 };
 
 const readContent = async (options: ContentOptions): Promise<Content | null> => {
-  const { projectRoot, entryPoints, isProd, base, copied, made } = options;
+  const { projectRoot, entryPoints, isProd, base, copied, made, given } = options;
   const { usesContent, tables, appFiles } = await readApp(entryPoints, projectRoot);
   if (!usesContent) return null;
 
   const folder = join(resolve(projectRoot), CONTENT_FOLDER);
   let failure: BuildFileError | undefined;
-  const texts = await made().catch((error: unknown) => {
-    if (!(error instanceof BuildFileError)) throw error;
-    failure = error;
-    return {};
-  });
+  /** What the build file says, or `otherwise` when it did not: the build reports why once */
+  const said = async <T>(asked: Promise<T>, otherwise: T): Promise<T> => {
+    try {
+      return await asked;
+    } catch (error) {
+      if (!(error instanceof BuildFileError)) throw error;
+      failure = error;
+      return otherwise;
+    }
+  };
+  const texts = await said(made(), {});
   const [files, all] = await Promise.all([contentFiles(folder), readArticles(folder, texts)]);
   const problems: Diagnostic[] = [];
   /** A draft that the build leaves out may be as unfinished as it is */
@@ -205,8 +213,23 @@ const readContent = async (options: ContentOptions): Promise<Content | null> => 
       .filter((from) => address.startsWith(from.address))
       .map((from) => join(from.folder, readable(address.slice(from.address.length))))
       .find(isFile);
-  /** The build file may write what no folder holds */
-  const hasBuildFile = entryPoints.some((entry) => existsSync(join(dirname(resolve(entry)), 'build.ts')));
+  /** What the build writes for a crawler or an agent (site-files.ts, sitemap.ts) */
+  const hasSite = tables.some(({ site }) => site['siteUrl'] !== undefined);
+  const own = new Set([
+    '/llms.txt',
+    '/llms-full.txt',
+    ...(hasSite ? ['/sitemap.xml', '/robots.txt', '/feed.xml'] : []),
+  ]);
+  /** Whether an address that no text has is a file of the site, or a folder with a page of its own */
+  const isOfSite = async (path: string): Promise<boolean> => {
+    const names = [path, `${path.replace(/\/$/, '')}/index.html`];
+    if (own.has(path) || names.some(copiedFile)) return true;
+    const copy = path.endsWith('.md') && byPath.get(path === '/index.md' ? '/' : path.slice(0, -3).toLowerCase());
+    if (copy && !copy.hidden) return true;
+    // The build file is run for its files only when a link asks for one
+    const files = await said(given(), null);
+    return files === null || names.some((name) => files.has(name));
+  };
 
   const follow = async (article: ContentArticle, link: WrittenAddress): Promise<Target | TextProblem> => {
     const { address, image, start: at } = link;
@@ -225,17 +248,16 @@ const readContent = async (options: ContentOptions): Promise<Content | null> => 
         return { to: 'site', address };
       }
       const pattern = patternOf(path.replace(/(.)\/$/, '$1'), patterns);
-      const isFilesAddress = /\.[a-z\d]+$/i.test(path);
-      if (image || (isFilesAddress && !pattern)) {
-        if (hasBuildFile) return { to: 'site', address };
+      const isArticles = pattern !== undefined && [...byPath.values()].some((one) => one.pattern === pattern);
+      if (!image && ((pattern && !isArticles) || !isComplete)) return { to: 'site', address };
+      if (await isOfSite(path)) return { to: 'site', address };
+      if (image || /\.[a-z\d]+$/i.test(path)) {
         return {
           message: `\`${shown}\` is no file of the site.`,
           fix: 'Put the file beside the text and name it from there, `./chart.png`, or put it into the public folder.',
           at,
         };
       }
-      const isArticles = pattern !== undefined && [...byPath.values()].some((one) => one.pattern === pattern);
-      if ((pattern && !isArticles) || !isComplete) return { to: 'site', address };
       const near = closestName(
         path,
         [...byPath.values()].map((one) => one.path),
@@ -456,6 +478,8 @@ export const markdownAddress = (path: string): string => (path === '/' ? '/index
 export interface ContentSource {
   /** The content of the build that runs, which is read once for it; null for an app that shows none */
   read(): Promise<Content | null>;
+  /** The texts that the app's build file gives, for the types of their fields; null when it did not say */
+  made(): Promise<Readonly<Record<string, string>> | null>;
   /** The next build reads it again */
   reset(): void;
 }
@@ -464,6 +488,11 @@ export const createContentSource = (options: ContentOptions): ContentSource => {
   let reading: Promise<Content | null> | undefined;
   return {
     read: () => (reading ??= readContent(options)),
+    made: () =>
+      options.made().catch((error: unknown) => {
+        if (error instanceof BuildFileError) return null;
+        throw error;
+      }),
     reset: () => void (reading = undefined),
   };
 };

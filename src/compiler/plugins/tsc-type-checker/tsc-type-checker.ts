@@ -338,7 +338,7 @@ export const TSCTypeCheckerPlugin = (options?: {
     // the build, reported under the sync's name as when it was a plugin of its own.
     let generatedCount: number;
     try {
-      generatedCount = await syncProjectTypes(projectRoot());
+      generatedCount = await syncProjectTypes(projectRoot(), options?.content?.made);
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       return { errors: [{ text, pluginName: PLUGIN_NAME.TYPES_SYNC }] };

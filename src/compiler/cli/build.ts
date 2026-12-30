@@ -138,7 +138,7 @@ export type Check = 'project' | 'code';
  * The texts that the app's build file gives. A build runs the file in any case. A check runs it when it has some, as
  * nothing else says which there are
  */
-const textsOf = async (
+export const textsOf = async (
   buildFile: BuildFileReader,
   entryPoints: string[],
   check: Check | undefined,
@@ -150,6 +150,16 @@ const textsOf = async (
     throw new BuildFileError(`${displayPath(file)} ${why}`, { file });
   }
   return (await buildFile.read())?.texts ?? {};
+};
+
+/** The addresses of the files that it gives, for a link to one of them; null in a check that runs no code */
+const givenFiles = async (
+  buildFile: BuildFileReader,
+  entryPoints: string[],
+  check: Check | undefined,
+): Promise<ReadonlySet<string> | null> => {
+  if (check === 'code') return findBuildFile(entryPoints) ? null : new Set();
+  return new Set(Object.keys((await buildFile.read())?.files ?? {}));
 };
 
 /**
@@ -195,6 +205,7 @@ export const prepareBuild = async (
     projectRoot,
     entryPoints,
     made: () => textsOf(buildFile, entryPoints, check),
+    given: () => givenFiles(buildFile, entryPoints, check),
     isProd,
     base,
     copied: [
