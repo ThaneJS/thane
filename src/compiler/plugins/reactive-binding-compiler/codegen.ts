@@ -967,7 +967,9 @@ export const generateInitBindingsFunction = ({
     const anchor = () => scope.at(`${anchorId}.`, `_cma${index}`);
     // An imported fragment: its nodes go before its placeholder
     if (child.fragment) {
-      const mounted = `${use(BIND_FN.MOUNT_FRAGMENT)}(${anchor()}, ${child.componentName})`;
+      const mounted = child.tracked
+        ? `${use(BIND_FN.MOUNT_TRACKED)}(${anchor()}, () => ${child.componentName})`
+        : `${use(BIND_FN.MOUNT_FRAGMENT)}(${anchor()}, ${child.componentName})`;
       return { setup: [], cleanups: [mounted], updates: [], readsIndex: false };
     }
     const varName = `_cm${index}`;

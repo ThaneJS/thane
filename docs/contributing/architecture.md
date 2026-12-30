@@ -8,9 +8,13 @@ src/
     cli/                       # CLI entry point, argument parsing, config resolution, runBuild, hot updates,
                                # thane check (check.ts), thane init and generate (scaffold.ts)
       prerender/               # thane build --prerender: opens each page the build wrote in a headless browser of the
-                               # machine (browser.ts), and writes it again with the content the app showed (page.ts)
+                               # machine (browser.ts), and writes it again with the content the app showed (page.ts), in a
+                               # site with texts as Markdown too (page-markdown.ts)
     build-file/                # 'thane/build' (index.ts), what an app's src/build.ts imports; the Bun that runs the file
                                # (run.ts), and what the build makes of its answer (build-file.ts, outputs.ts)
+    content/                   # An app's texts, Markdown in its content/ folder (thane/content): reading and checking them
+                               # (content.ts, scan.ts, front-matter.ts), their HTML (render.ts, highlight.ts), their
+                               # types (types-of.ts, component-types.ts) and the files written for them (site-files.ts)
     plugins/                   # the build's plugin pipeline
       async-computed/          # Compiles computed(async …): the call of the runtime's async computed, each await wrapped;
                                # and the optimistic() calls in the function of an action
@@ -29,7 +33,7 @@ src/
                                # the files it wrote, and the watch of `thane dev` and `thane serve`
     typescript.ts              # The one module that runs the TypeScript compiler, a process of its own: parses, programs
     typescript-transport.ts    # How it is reached under Bun on Linux and macOS
-    errors.ts                  # Diagnostic codes (THANE006–THANE018, THANE200, THANE202, THANE203, THANE400–THANE439)
+    errors.ts                  # Diagnostic codes (THANE006–THANE018, THANE200, THANE202, THANE203, THANE400–THANE444)
     types.ts                   # The compiler's own types: the build context, a component's definition
   contracts/                   # Names shared by the compiler and the runtime's compiled-output contract
     compiler/                  # Binding kinds, the code generator's result type
@@ -44,7 +48,7 @@ src/
     css-scope.ts               # Scopes a component's stylesheet: at build time, or as the app runs for one the build does not know whole
     dom-binding.ts             # when() conditionals, and the attribute writes that take more than one statement
     list.ts                    # the rows of a repeat(): made, updated, moved and removed by key
-    fragment.ts                # mounting a compiled fragment or slot (__mf)
+    fragment.ts                # mounting a compiled fragment or slot (__mf), and an article's text that may change (__mt)
     markers.ts                 # html, css, when(), repeat(): the template markers' types (they throw at run time)
     foreign.ts                 # SVG and MathML that a directive or a fragment places (__tf, __bf)
     ref.ts                     # ref()
@@ -57,6 +61,9 @@ src/
                                # its place, in one step (only such a build holds it)
     types.ts                   # Signal<T>, ReadonlySignal<T>, AsyncComputed<T>, Action<A>, ComponentRoot
     index.ts                   # 'thane': the public API barrel
+    content.ts                 # 'thane/content': loadArticle(), listArticles(); only an app that imports it bundles it
+    article-head.ts            # an article's front matter as its route's head, for the build and the app
+    content-components.ts      # the components the texts use, which a build fills in
     router-exports.ts          # 'thane/router': the router's functions
     internal.ts                # 'thane/runtime': the helpers compiled code imports
     hot-exports.ts             # 'thane/runtime/hot': the helpers only a thane dev build's compiled code imports
@@ -68,6 +75,7 @@ e2e/                           # End-to-end Playwright browser tests
   browser-error-app/           # Dev-server error relay test app
   hot-app/                     # Hot update test app (thane dev; a project of its own)
   meta-app/                    # Route heads and each static route's own page (a project of its own)
+  content-app/                 # A site whose texts are Markdown, built three ways (a project of its own)
   prerender-app/               # A site built with --prod --prerender: what each page holds, and the app taking it over
                                # (a project of its own)
   prerender-single-app/        # An app without routes built with --prod --prerender (a project of its own)
@@ -118,6 +126,8 @@ The build is then a **plugin pipeline** on Bun's bundler, registered in this ord
 4. **Global CSS Bundler** (`onLoad` `.css`) — `transformCss` on the file (`:host-context`, statement at-rules, planned renames, minify in prod or strip comments in dev), exported as a string
 5. **Minification** (`onStart`, prod only) — reads the project's sources and plans selector renames into `buildContext.selectorMap`. Templates and stylesheets are minified by the compiler where it emits them; emitted JavaScript is minified by the bundler and never edited
 6. **Post-Build Processor** (`onStart`, `onEnd`, `onDispose`) — `onStart` empties the output directory (unless `emptyOutDir` is off; one outside the project, or a link, only when `--empty-out-dir` was written on the command line, `cli/out-dir.ts`; `thane dev` and `thane serve` empty it before their first build only); `onEnd` copies the public folder and the assets, writes `index.html` with the entry `<script>` tags from the metafile and, in a production build, the own `index.html` of every route without parameters, with the route's head and a `modulepreload` link for each file the route needs (`module-preloads.ts`). An app with a build file, `src/build.ts`, has it run first, in a Bun of its own (`compiler/build-file/`): its files are written before the pages, a route with parameters gets a page for each of its values, and two writers of one file fail the build; with `--prerender` it opens each page it wrote (or the one page of an app without routes) in a browser and writes it again with the content the app showed (`cli/prerender/`); for a route table with a `siteUrl` it lists the pages in `sitemap.xml` (`sitemap.ts`); then it compresses, prints the size report and starts the dev server, or, on a rebuild, sends the open pages a hot update or a reload
+
+An app whose modules import `thane/content` has texts, and its build a source of them (`createContentSource`, `content/content.ts`), which `prepareBuild()` makes and every step of one build reads: `ContentPlugin`, the first plugin, reports what is wrong in them and fills `runtime/content-components.ts` with a lazy import of each component they use; the type check reads the components' props in a module that is never written (`component-types.ts`) and the types of their fields in `.thane/types/content.generated.d.ts`; and the post-build step writes their files (`site-files.ts`), their pages' heads and links (`reader-links.ts`), and with `--prerender` a Markdown copy of each other page. A text is read again when it changes, and its HTML is made in the build: an app holds no Markdown parser. `${data.body}` in a template is mounted by its type (`ArticleBody`, `isArticleBody` in `utils/callee-kinds.ts`).
 
 Three more plugins have no part in compiling. `AnalyzePlugin` (with `--analyze`) writes the bundler's metafile into the project's `.thane` folder. `ReportPlugin` prints the bundler's own errors and the line that counts a failed build's errors. `TypesEndPlugin`, registered last, lets go of the type check's program.
 

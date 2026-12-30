@@ -5,7 +5,7 @@
 import { bundle, createBundler, formatMessages, type BundleOptions, type Message, type Plugin } from '../bundler.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import type { BuildConfig } from './types.js';
 import type { BuildContext } from '../types.js';
 import { ReportedFailure, displayPath, reportedCount } from '../errors.js';
@@ -27,6 +27,14 @@ import { ThaneLinterPlugin } from '../plugins/thane-linter/thane-linter.js';
 import { GlobalCSSBundlerPlugin } from '../plugins/global-css-bundler/global-css-bundler.js';
 import { MinificationPlugin } from '../plugins/minification/minification.js';
 import { PostBuildPlugin } from '../plugins/post-build-processor/post-build-processor.js';
+import { ContentPlugin } from '../content/plugin.js';
+import {
+  DATA_FOLDER,
+  contentEntries,
+  createContentSource,
+  type Content,
+  type ContentSource,
+} from '../content/content.js';
 import { routeTablesOf } from '../plugins/router-typegen/route-head.js';
 import { listFeaturesOf, type ListFeatures } from '../plugins/reactive-binding-compiler/list-features.js';
 import { createHotState } from '../plugins/component-precompiler/hot-modules.js';
@@ -106,7 +114,7 @@ const ReportPlugin = (): Plugin => ({
  */
 export const prepareBuild = async (
   config: BuildConfig,
-): Promise<{ projectRoot: string; buildContext: BuildContext; types: TypeSource }> => {
+): Promise<{ projectRoot: string; buildContext: BuildContext; types: TypeSource; content: ContentSource }> => {
   for (const entry of config.entryPoints) {
     const resolved = resolve(entry);
     if (!existsSync(resolved)) {
@@ -132,7 +140,21 @@ export const prepareBuild = async (
   // component compiler ask it, for the build's hot updates too
   const types = createTypeSource();
   buildContext.types = types;
-  return { projectRoot, buildContext, types };
+  const { entryPoints, isProd, base, publicInputDir, assetsInputDir, assetsOutputDir, outDir } = config;
+  const content = createContentSource({
+    projectRoot,
+    entryPoints,
+    isProd,
+    base,
+    copied: [
+      ...(publicInputDir ? [{ folder: publicInputDir, address: '/' }] : []),
+      ...(assetsInputDir && assetsOutputDir
+        ? [{ folder: assetsInputDir, address: `/${relative(outDir, assetsOutputDir).replaceAll('\\', '/')}/` }]
+        : []),
+    ],
+  });
+  buildContext.content = content;
+  return { projectRoot, buildContext, types, content };
 };
 
 /**
@@ -145,6 +167,7 @@ export const buildDefines = (
   config: BuildConfig,
   written?: Awaited<ReturnType<typeof routeTablesOf>>,
   readLists?: ListFeatures,
+  content?: Content | null,
 ): Record<string, string> => {
   const once = config.isProd && !config.serve;
   const routeTables = once ? written : undefined;
@@ -157,11 +180,13 @@ export const buildDefines = (
     // the names that code uses. It gets a name nothing sets instead, which is off when the page runs.
     __THANE_PRERENDER__: config.isProd ? String(config.prerender) : 'globalThis.__THANE_PRERENDER__',
     // The router's head renderer, left out when the routes use no head field but `title`
-    __THANE_HEAD__: String(routeTables?.usesHead ?? true),
+    __THANE_HEAD__: String(!!content || (routeTables?.usesHead ?? true)),
     // The router's guard and redirect step, left out when no route has canEnter or redirectTo
     __THANE_GUARDS__: String(routeTables?.usesGuards ?? true),
     // The router's link handling, left out when no template (nor index.html) has a plain <a href>
-    __THANE_LINKS__: String(routeTables?.usesLinks ?? true),
+    __THANE_LINKS__: String(!!content || (routeTables?.usesLinks ?? true)),
+    // The folder of the texts' files, for an app that shows them, and what an article adds to the head
+    __THANE_CONTENT__: content ? JSON.stringify(`${config.base.replace(/\/$/, '')}/${DATA_FOLDER}/`) : 'false',
     // Typed search values (route.search, and search values in href() and navigate()), left out without a schema
     __THANE_SEARCH__: String(routeTables?.usesSearch ?? true),
     // The router's wait for a view transition before it swaps two pages, left out when no module imports viewTransition
@@ -182,7 +207,7 @@ export const buildDefines = (
 
 export async function runBuild(config: BuildConfig): Promise<void> {
   const startTime = performance.now();
-  const { projectRoot, buildContext, types } = await prepareBuild(config);
+  const { projectRoot, buildContext, types, content } = await prepareBuild(config);
   // Before anything is written or emptied
   const outDir = outDirProblem(config, projectRoot);
   if (outDir) throw new Error(outDir);
@@ -199,12 +224,14 @@ export async function runBuild(config: BuildConfig): Promise<void> {
 
   // A production build reads the app's lists before it starts, and the compiler checks each list against it. One
   // that `thane serve` rebuilds keeps all of the lists' code: a change may add a list that needs what was left out
-  if (config.isProd && !config.serve) buildContext.lists = await listFeaturesOf(config.entryPoints, projectRoot);
+  /** What the app is made of: what its entry reaches, and the components of its texts */
+  const entries = async (): Promise<string[]> => [...config.entryPoints, ...contentEntries(await content.read())];
+  if (config.isProd && !config.serve) buildContext.lists = await listFeaturesOf(await entries(), projectRoot);
   // The constants of the build that runs, read again for each build of an app that is served
   let define: Record<string, string> = {};
   const readDefine = async (): Promise<Record<string, string>> => {
-    const written = await routeTablesOf(config.entryPoints, projectRoot, config.inputHTMLFilePath);
-    define = buildDefines(config, written, buildContext.lists);
+    const written = await routeTablesOf(await entries(), projectRoot, config.inputHTMLFilePath);
+    define = buildDefines(config, written, buildContext.lists, await content.read());
     onPage ??= JSON.stringify(define);
     return define;
   };
@@ -218,10 +245,12 @@ export async function runBuild(config: BuildConfig): Promise<void> {
   };
 
   const plugins = [
+    ContentPlugin(content, { context: buildContext }),
     TSCTypeCheckerPlugin({
       strict: config.strictTypeCheck,
       projectRoot,
       types,
+      content,
       severities: config.lint,
       entryPoints: config.entryPoints,
     }),
@@ -276,7 +305,12 @@ export async function runBuild(config: BuildConfig): Promise<void> {
     } else {
       const bundler = createBundler(buildConfig);
       // The output folder may lie in the project: what the build writes into it starts no build
-      await bundler.watch({ root: projectRoot, ignored: [config.outDir] });
+      await bundler.watch({
+        root: projectRoot,
+        ignored: [config.outDir],
+        // Each of its files may be shown by the app, or linked to
+        folder: async () => (await content.read())?.folder,
+      });
       console.info(consoleColors.blue, 'Watching for changes...');
 
       // Graceful shutdown: the watcher is disposed on SIGINT/SIGTERM, without process.exit(), so that the

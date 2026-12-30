@@ -17,6 +17,7 @@ import { TSCTypeCheckerPlugin, TypesEndPlugin } from '../plugins/tsc-type-checke
 import { ComponentPrecompilerPlugin } from '../plugins/component-precompiler/component-precompiler.js';
 import { ThaneLinterPlugin } from '../plugins/thane-linter/thane-linter.js';
 import { GlobalCSSBundlerPlugin } from '../plugins/global-css-bundler/global-css-bundler.js';
+import { ContentPlugin } from '../content/plugin.js';
 import { buildDefines, lineAsWritten, prepareBuild } from './build.js';
 
 /** The code of an error that is the bundler's own: an import that does not resolve, a file it cannot read */
@@ -88,7 +89,7 @@ const inOrder = (a: CheckDiagnostic, b: CheckDiagnostic): number =>
 
 /** Every diagnostic a build of `config` would report, an error or a warning, without building */
 export async function runCheck(config: BuildConfig): Promise<CheckDiagnostic[]> {
-  const { projectRoot, buildContext, types } = await prepareBuild(config);
+  const { projectRoot, buildContext, types, content } = await prepareBuild(config);
   // A file with an error does not end the check: the files it imports are read too
   buildContext.keepGoing = true;
   const found: CheckDiagnostic[] = [];
@@ -102,9 +103,11 @@ export async function runCheck(config: BuildConfig): Promise<CheckDiagnostic[]> 
       splitting: config.splitting,
       define: buildDefines(config),
       plugins: [
+        ContentPlugin(content, { context: buildContext }),
         TSCTypeCheckerPlugin({
           projectRoot,
           types,
+          content,
           severities: config.lint,
           entryPoints: config.entryPoints,
           // A check never stops at the types: what they say is shown with the rest

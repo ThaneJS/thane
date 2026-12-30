@@ -32,6 +32,12 @@ const FORM: readonly ErrorCode[] = [
   ErrorCode.NO_ALIASED_THANE_IMPORT,
   ErrorCode.NO_UNKNOWN_COMPONENT_KEY,
   ErrorCode.SHARED_SELECTOR,
+  // The texts of an app
+  ErrorCode.CONTENT_FIELDS,
+  ErrorCode.CONTENT_ADDRESS,
+  ErrorCode.CONTENT_LINK,
+  ErrorCode.CONTENT_MARKUP,
+  ErrorCode.CONTENT_COMPONENT,
   // What a template's markup may hold
   ErrorCode.FOREIGN_NAME,
   ErrorCode.VALUE_AS_TEXT,

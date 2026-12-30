@@ -11,12 +11,12 @@ const repoRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 
 // Every e2e port derives from E2E_PORT_BASE (default 4173), so that several runs can share a machine:
 // contract base+0, router base+1, cart base+2, hardening base+3, meta base+4, findings base+5, scenarios base+6,
-// their production builds base+10 to base+16, the three prerendered apps base+20 to base+22, and the browser-error
-// and hot-update dev servers base+145 and base+146
-// (server.ts and the two specs read the same variable).
+// their production builds base+10 to base+16, the three prerendered apps base+20 to base+22, the content app base+23
+// (prerendered), base+24 (production) and base+25 (development), and the browser-error, hot-update and content dev
+// servers base+145 to base+147 (server.ts and the three specs read the same variable).
 const portBase = process.env.E2E_PORT_BASE ? Number(process.env.E2E_PORT_BASE) : 4173;
-if (!Number.isInteger(portBase) || portBase < 1024 || portBase + 145 > 65535) {
-  throw new Error(`E2E_PORT_BASE must be an integer from 1024 to 65390, got "${process.env.E2E_PORT_BASE}"`);
+if (!Number.isInteger(portBase) || portBase < 1024 || portBase + 147 > 65535) {
+  throw new Error(`E2E_PORT_BASE must be an integer from 1024 to 65388, got "${process.env.E2E_PORT_BASE}"`);
 }
 const appUrl = (offset: number) => `http://127.0.0.1:${portBase + offset}`;
 
@@ -53,6 +53,9 @@ const prerendered = [
 ];
 // Not base+17: with the default base that is 4190, a port browsers refuse to open
 const PRERENDER_OFFSET = 20;
+// A site whose texts are Markdown, built three ways
+const content = '--entry ./e2e/content-app/main.ts --html ./e2e/content-app/index.html';
+const CONTENT_OFFSETS = { prerendered: 23, production: 24, development: 25 };
 // The suites with a spec and an app of their own, in port order after the contract app
 const suites = ['router', 'cart', 'hardening', 'meta', 'findings', 'scenarios'] as const;
 // The contract projects run every spec that is not another project's
@@ -61,6 +64,7 @@ const otherSpecs = [
   'browser-error.spec.ts',
   'hot-update.spec.ts',
   'prerender.spec.ts',
+  'content.spec.ts',
 ];
 const browsers = [
   ['chromium', 'Desktop Chrome'],
@@ -94,6 +98,9 @@ export default defineConfig({
         (app) =>
           `bun ./dist/compiler/cli/thane.js build --prod --prerender ${app.args} --out ./e2e/.build-prod/${app.name}`,
       ),
+      `bun ./dist/compiler/cli/thane.js build --prod --prerender ${content} --out ./e2e/.build-prod/content-prerendered`,
+      `bun ./dist/compiler/cli/thane.js build --prod ${content} --out ./e2e/.build-prod/content`,
+      `bun ./dist/compiler/cli/thane.js build ${content} --out ./e2e/.build/content`,
       'bun ./e2e/server.ts',
     ].join(' && '),
     // The build prerenders with the Chromium these tests run in, so the suite needs no other browser
@@ -131,6 +138,17 @@ export default defineConfig({
       name: `prerender-${browser}`,
       testMatch: 'prerender.spec.ts',
       use: { ...devices[device], baseURL: appUrl(PRERENDER_OFFSET) },
+    })),
+    // Texts in Markdown: the production build in every browser, and the other two in Chromium
+    ...browsers.map(([browser, device]) => ({
+      name: `content-${browser}`,
+      testMatch: 'content.spec.ts',
+      use: { ...devices[device], baseURL: appUrl(CONTENT_OFFSETS.production) },
+    })),
+    ...(['prerendered', 'development'] as const).map((build) => ({
+      name: `content-${build}-chromium`,
+      testMatch: 'content.spec.ts',
+      use: { ...devices['Desktop Chrome'], baseURL: appUrl(CONTENT_OFFSETS[build]) },
     })),
     // The same apps built with --prod (minified templates, selectors and JavaScript), in Chromium.
     {

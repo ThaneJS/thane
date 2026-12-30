@@ -44,15 +44,23 @@ export const outputOf = (outputs: Outputs, sourceFile: string): string | undefin
 };
 
 /**
- * What a page preloads: the files its entries import, then the file its route's component is loaded from with
- * the files that one imports. The entries themselves are the page's scripts and are not listed.
+ * What a page preloads: the files its entries import, then the files its route's component and those of its text are
+ * loaded from with the files that these import. The entries themselves are the page's scripts and are not listed.
  */
-export const preloadsOf = (outputs: Outputs, entries: string[], component: string | null): string[] => {
+export const preloadsOf = (
+  outputs: Outputs,
+  entries: string[],
+  component: string | null,
+  ofText: readonly string[] = [],
+): string[] => {
   const files = staticImports(outputs, entries);
-  const lazy = component === null ? undefined : outputOf(outputs, component);
-  if (lazy === undefined || entries.includes(lazy)) return files;
   const listed = new Set([...entries, ...files]);
-  return [...files, ...[lazy, ...staticImports(outputs, [lazy])].filter((file) => !listed.has(file))];
+  for (const source of component === null ? ofText : [component, ...ofText]) {
+    const lazy = outputOf(outputs, source);
+    if (lazy === undefined || listed.has(lazy)) continue;
+    for (const file of [lazy, ...staticImports(outputs, [lazy])]) listed.add(file);
+  }
+  return [...listed].filter((file) => !entries.includes(file));
 };
 
 /** `html` with a `<link rel="modulepreload">` for each address, before the first module script of its head */

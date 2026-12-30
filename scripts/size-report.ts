@@ -9,7 +9,8 @@
  *    (the files hold some non-ASCII comment characters); elsewhere it is bytes;
  *  - bundles: bundles of src/runtime feature sets (ESM, minified, tree-shaken),
  *    that is, what an app that imports that set pays, built as production builds them (`__THANE_DEV__`
- *    false: no development checks; `__THANE_PRERENDER__` false, as in every build without `--prerender`). The
+ *    false: no development checks; `__THANE_PRERENDER__` false, as in every build without `--prerender`, and
+ *    `__THANE_CONTENT__` false, as in every build of an app without `thane/content`, but in its own row). The
  *    router rows define `__THANE_HEAD__`, `__THANE_GUARDS__` and
  *    `__THANE_LINKS__` as a production build would: false for an app whose routes set nothing but titles,
  *    have no guards or redirects, and whose templates have no plain link; true for each feature's own row. The
@@ -92,6 +93,12 @@ const FEATURE_SETS: Record<string, string | { contents: string; define: Record<s
   'router with typed search': router('SEARCH', [], 'searchNumber'),
   'router with a view transition': router('TRANSITIONS', ['viewTransition']),
   'router with route heads (+setMeta, metaName)': router('HEAD', ['setMeta'], 'metaName'),
+  'router with heads and texts (thane/content)': {
+    contents:
+      router('HEAD').contents +
+      ` import { loadArticle, listArticles } from './src/runtime/content.ts'; export const y = [loadArticle, listArticles];`,
+    define: { ...router('HEAD').define, __THANE_LINKS__: 'true', __THANE_CONTENT__: '"/content/"' },
+  },
 };
 
 const gz = (b: Uint8Array) => gzipSync(b, { level: 9 }).length;
@@ -124,6 +131,7 @@ export async function measureSizes(runBuild = true): Promise<SizeReport> {
       define: {
         __THANE_DEV__: 'false',
         __THANE_PRERENDER__: 'false',
+        __THANE_CONTENT__: 'false',
         __THANE_ROW_INDEX__: 'true',
         __THANE_KEY_FUNCTIONS__: 'true',
         ...define,

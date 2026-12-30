@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { DevServer, type DevServerOptions } from './dev-server.js';
+import { DevServer, prefersMarkdown, type DevServerOptions } from './dev-server.js';
 
 const INDEX = '<!doctype html><p>index</p>';
 const MAIN_JS = 'console.log(1);'.repeat(50);
@@ -185,6 +185,53 @@ test('an address whose last part has a dot is a page where a page is opened, and
       expect((await get('/caf%C3%A9.txt', 'identity', opened)).body).toBe('cafe');
     });
   }
+});
+
+describe('a request for Markdown', () => {
+  test('is one that names it, and wants nothing else more', () => {
+    for (const accept of [
+      'text/markdown',
+      'text/markdown, text/html;q=0.8, */*;q=0.1',
+      'TEXT/MARKDOWN;q=0.9,text/html;q=0.9',
+    ]) {
+      expect([accept, prefersMarkdown(accept)]).toEqual([accept, true]);
+    }
+    for (const accept of ['', '*/*', 'text/html,*/*;q=0.8', 'text/html, text/markdown;q=0.5', 'text/markdown;q=0']) {
+      expect([accept, prefersMarkdown(accept)]).toEqual([accept, false]);
+    }
+  });
+
+  test('is answered with the copy of the page, where it has one', async () => {
+    const copies = join(root, 'copies');
+    mkdirSync(join(copies, 'docs', 'v1.2'), { recursive: true });
+    for (const [name, text] of [
+      ['index.html', INDEX],
+      ['index.md', '# Home'],
+      ['docs/v1.2/index.html', '<p>1.2</p>'],
+      ['docs/v1.2.md', '# 1.2'],
+    ] as const) {
+      writeFileSync(join(copies, name), text);
+    }
+    const markdown = 'text/markdown, text/html;q=0.5';
+    for (const isProd of [true, false]) {
+      await withServer({ isProd, useGzip: false, distDir: copies }, async (get) => {
+        for (const [path, body] of [
+          ['/', '# Home'],
+          ['/docs/v1.2', '# 1.2'],
+          ['/docs/v1.2/', '# 1.2'],
+        ] as const) {
+          expect([path, await get(path, 'identity', markdown)]).toEqual([
+            path,
+            file(isProd, 'text/markdown; charset=utf-8', body, { vary: 'Accept' }),
+          ]);
+          expect((await get(path, 'identity', 'text/html')).body).toStartWith('<');
+        }
+        // A page without one, and the copy at its own address
+        expect(await get('/about', 'identity', markdown)).toEqual(index());
+        expect((await get('/docs/v1.2.md')).body).toBe('# 1.2');
+      });
+    }
+  });
 });
 
 describe('the host a request names', () => {

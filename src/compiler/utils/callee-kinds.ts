@@ -68,6 +68,11 @@ export interface CalleeKinds {
    * `Fragment`, or a union with one. False without a program that read the file.
    */
   isTemplate(fileName: string, start: number, end: number): boolean;
+  /**
+   * Whether the expression that spans `start` to `end` in the file as written is the text of an article by its type
+   * (`ArticleBody`, thane/content): a template that is there when the code runs. False without such a program.
+   */
+  isArticleBody(fileName: string, start: number, end: number): boolean;
   /** Whether the type check read the file. Where it did not, every answer about the file is 'unknown'. */
   has(fileName: string): boolean;
   /**
@@ -148,6 +153,7 @@ export const UNTYPED: CalleeKinds = {
   kindAt: () => 'unknown',
   mayBeMissing: () => false,
   isTemplate: () => false,
+  isArticleBody: () => false,
   has: () => false,
   reportedUncalled: () => false,
   referencesOf: () => undefined,
@@ -398,6 +404,15 @@ export const createTypeSource = (): TypeSource => {
       partsAt(fileName, start, end).some((part) =>
         part.getProperties().some((member) => String(member.escapedName).startsWith('__@fragmentBrand')),
       ),
+    isArticleBody: (fileName, start, end) => {
+      const parts = partsAt(fileName, start, end);
+      return (
+        parts.length > 0 &&
+        parts.every((part) =>
+          part.getProperties().some((member) => String(member.escapedName).startsWith('__@articleBody')),
+        )
+      );
+    },
     mayBeFunction(fileName, start, end, returned) {
       const signatures = (type: Type): readonly Signature[] =>
         type.flags & (TypeFlags.Any | TypeFlags.Unknown) ? [] : checker!.getApparentType(type).getCallSignatures();

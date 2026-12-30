@@ -2,14 +2,24 @@ import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectFilesRecursively, isInside, refuseLinks, safeReadFile, upwards } from '../../utils/index.js';
+import {
+  collectFilesRecursively,
+  isInside,
+  refuseLinks,
+  safeReadFile,
+  sourceCache,
+  upwards,
+} from '../../utils/index.js';
 import { createModuleResolver, type ModuleResolver } from '../../utils/module-graph.js';
+import { CONTENT_ENTRY, CONTENT_FOLDER, readArticles } from '../../content/articles.js';
+import { contentTypes } from '../../content/types-of.js';
 import { escapeTypeLiteral, readRouteTableHeads, type SearchTypes } from './route-head.js';
 
 const GENERATED_ROOT_DIR = '.thane';
 const GENERATED_TYPES_DIR = 'types';
 const GENERATED_ROUTER_DIR = 'router';
 const GENERATED_CLIENT_FILE_NAME = 'client.d.ts';
+const GENERATED_CONTENT_FILE_NAME = 'content.generated.d.ts';
 
 const generateFileContent = (
   tableKey: string,
@@ -79,18 +89,16 @@ const writeIfChanged = async (owner: string, file: string, content: string): Pro
   await fs.writeFile(file, content, 'utf8');
 };
 
-/** The content of the generated route types of a file, or null when it has no route table */
+/** The generated route types of a file and the paths of its routes, or null when it has no route table */
 const routeTypesOf = async (
   file: string,
   owner: string,
   generatedFile: string,
   resolve: ModuleResolver,
-): Promise<string | null> => {
+): Promise<{ content: string; paths: string[] } | null> => {
   const tables = await readRouteTableHeads(file, resolve, generatedFile);
   if (tables.length === 0) return null;
-  const paths = tables.every((table) => table.complete)
-    ? [...new Set(tables.flatMap((table) => table.routes.map((route) => route.path)))]
-    : undefined;
+  const paths = [...new Set(tables.flatMap((table) => table.routes.map((route) => route.path)))];
   // Helpers take a string; a function takes what its parameter's type says
   const customMeta = tables.flatMap((table) =>
     Object.entries(table.custom).map(([key, field]): [string, string] => [
@@ -101,7 +109,8 @@ const routeTypesOf = async (
   // The table's key: its file, relative to the project that owns it
   const tableKey = path.relative(owner, file).split(path.sep).join('/');
   const search = tables.flatMap((table) => table.search);
-  return generateFileContent(tableKey, paths, customMeta, search);
+  const known = tables.every((table) => table.complete) ? paths : undefined;
+  return { content: generateFileContent(tableKey, known, customMeta, search), paths };
 };
 
 /**
@@ -137,6 +146,8 @@ export const syncProjectTypes = async (projectRoot: string = process.cwd()): Pro
 
   const resolve = createModuleResolver(projectRoot);
   let generatedCount = 0;
+  /** The patterns of each project's routes, for the types of its texts */
+  const patterns = new Map<string, string[]>();
   for (const { file, owner } of owned) {
     const generated = path.join(
       owner,
@@ -145,11 +156,23 @@ export const syncProjectTypes = async (projectRoot: string = process.cwd()): Pro
       GENERATED_ROUTER_DIR,
       path.relative(owner, file).replace(/\.[^.]+$/u, '.generated.d.ts'),
     );
-    const content = await routeTypesOf(file, owner, generated, resolve);
-    if (content === null) continue;
+    const types = await routeTypesOf(file, owner, generated, resolve);
+    if (types === null) continue;
     stale.delete(generated);
-    await writeIfChanged(owner, generated, content);
+    await writeIfChanged(owner, generated, types.content);
+    patterns.set(owner, [...(patterns.get(owner) ?? []), ...types.paths]);
     generatedCount++;
+  }
+
+  // The fields of the texts, for a project that shows them
+  for (const [owner, sources] of Map.groupBy(owned, (source) => source.owner)) {
+    const cached = await Promise.all(sources.map(({ file }) => sourceCache.get(file)));
+    if (!cached.some((one) => one?.source.includes(CONTENT_ENTRY))) continue;
+    const generated = path.join(owner, GENERATED_ROOT_DIR, GENERATED_TYPES_DIR, GENERATED_CONTENT_FILE_NAME);
+    const articles = await readArticles(path.join(owner, CONTENT_FOLDER));
+    const nameOf = (file: string): string => path.relative(owner, file).split(path.sep).join('/');
+    stale.delete(generated);
+    await writeIfChanged(owner, generated, contentTypes(articles, patterns.get(owner) ?? [], nameOf));
   }
 
   for (const file of stale) await fs.rm(file, { force: true });

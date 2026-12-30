@@ -108,6 +108,8 @@ export interface BuildContext {
   keepGoing?: boolean;
   /** A build with `--prerender`: the app's `mount()` stays as written, as it takes a prerendered page over */
   prerender?: boolean;
+  /** The app's texts, in its `content/` folder (content/content.ts) */
+  content?: import('./content/content.js').ContentSource;
   /** `thane dev`: what hot updates need (see plugins/component-precompiler/hot-modules.ts) */
   hot?: import('./plugins/component-precompiler/hot-modules.js').HotState;
 }

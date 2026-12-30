@@ -41,8 +41,15 @@ describe('whether a page is listed', () => {
     expect(ownAddress({}, '/a')).toBeUndefined();
   });
 
-  test('an address is written as the text of an element', () => {
-    expect(sitemapOf(["https://example.com/a&b'c"])).toContain('<loc>https://example.com/a&amp;b&apos;c</loc>');
+  test('an address is written as the text of an element, with the day of its last change where that is known', () => {
+    const sitemap = sitemapOf(
+      new Map([
+        ["https://example.com/a&b'c", undefined],
+        ['https://example.com/d', '2026-12-30'],
+      ]),
+    );
+    expect(sitemap).toContain('<url><loc>https://example.com/a&amp;b&apos;c</loc></url>');
+    expect(sitemap).toContain('<url><loc>https://example.com/d</loc><lastmod>2026-12-30</lastmod></url>');
   });
 });
 

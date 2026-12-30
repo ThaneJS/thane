@@ -7,6 +7,10 @@ import { resolveHead, type HeadTag } from '../../../runtime/router-head.js';
 
 export const SITEMAP = 'sitemap.xml';
 
+/** Where a crawler looks first, and learns of the sitemap */
+export const ROBOTS = 'robots.txt';
+export const robotsOf = (origin: string): string => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/${SITEMAP}\n`;
+
 /** How many pages a search engine reads in one sitemap (sitemaps.org) */
 export const MOST_PAGES = 50_000;
 
@@ -48,11 +52,15 @@ const escaped = (text: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
-export const sitemapOf = (addresses: readonly string[]): string =>
+/** The sitemap of these addresses, each with the day its page was last changed, where that is known */
+export const sitemapOf = (addresses: ReadonlyMap<string, string | undefined>): string =>
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...addresses.map((address) => `  <url><loc>${escaped(address)}</loc></url>`),
+    ...[...addresses].map(
+      ([address, changed]) =>
+        `  <url><loc>${escaped(address)}</loc>${changed ? `<lastmod>${escaped(changed)}</lastmod>` : ''}</url>`,
+    ),
     '</urlset>',
     '',
   ].join('\n');

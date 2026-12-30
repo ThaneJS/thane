@@ -645,7 +645,9 @@ export interface RoutePage {
   /** From the output folder: `about/index.html` */
   file: string;
   html: string;
-  /** The tags of its head that the route table gives */
+  /** The title of its route or of its text, without the site's `titleTemplate` */
+  title: string | undefined;
+  /** The tags of its head that the route table and its text give */
   tags: HeadTag[];
   /** The source file its component is loaded from (see RouteTableHead) */
   component: string | null;
@@ -659,10 +661,16 @@ const escapeText = (text: string): string => text.replace(/&/g, '&amp;').replace
  * `index.html`; `/about` is `about/index.html`. Each has the file its route's component is loaded from (see
  * RouteTableHead). A route that no folder can be named after gets no page: one with a segment `.` or `..`, which no
  * address reaches and which would be written outside the output folder, or with a character a file name cannot hold.
+ * `heads` holds what the text at an address adds to its route's head.
  *
  * @throws when a value cannot be a page's (see pageAddress)
  */
-export const routePages = (html: string, table: RouteTableHead, values: BuildFileOutput['pages'] = {}): RoutePage[] => {
+export const routePages = (
+  html: string,
+  table: RouteTableHead,
+  values: BuildFileOutput['pages'] = {},
+  heads: ReadonlyMap<string, Record<string, unknown>> = new Map(),
+): RoutePage[] => {
   const custom = staticCustomFields(table.custom);
   const pages: RoutePage[] = [];
   for (const { path: pattern, meta, component, open } of table.routes) {
@@ -673,10 +681,12 @@ export const routePages = (html: string, table: RouteTableHead, values: BuildFil
       ? (Object.hasOwn(values, pattern) ? values[pattern]! : []).map((params) => pageAddress(pattern, params))
       : [{ address: pattern, folder: pattern.replace(/^\/+|\/+$/g, '') }];
     for (const { address, folder } of own) {
-      const head = resolveHead(table.site as never, (meta ?? {}) as never, address, custom);
+      const fields = { ...meta, ...heads.get(address) };
+      const head = resolveHead(table.site as never, fields as never, address, custom);
+      const title = typeof fields['title'] === 'string' ? fields['title'] : undefined;
       const file = folder === '' ? 'index.html' : `${folder}/index.html`;
       const own = open ? ownAddress(table.site, address) : undefined;
-      pages.push({ address, pattern, own, file, html: withHead(html, head), tags: head.tags, component });
+      pages.push({ address, pattern, own, file, html: withHead(html, head), title, tags: head.tags, component });
     }
   }
   return pages;

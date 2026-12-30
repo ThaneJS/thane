@@ -72,6 +72,8 @@ declare const __THANE_TRANSITIONS__: boolean | undefined;
  * way is then left out. Undefined everywhere else, which keeps it.
  */
 declare const __THANE_LOADING__: boolean | undefined;
+/** False in a build of an app that does not import `thane/content`; anywhere else the address of the texts' files */
+declare const __THANE_CONTENT__: string | false | undefined;
 
 // ─────────────────────────────────────────────────────────────
 //  Route type registry — augmented by generated files
@@ -212,6 +214,8 @@ export interface UntypedRouteContext extends RouteContextBase<string, Record<str
   readonly error?: unknown;
   /** @internal What the page's load gave, for its setup */
   readonly data?: unknown;
+  /** @internal The head of the article that the page's load has loaded (content.ts) */
+  readonly __h?: RouteMeta & Record<string, unknown>;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -823,6 +827,8 @@ interface MatchResult {
   pattern: string;
   route: Route;
   params: Record<string, string>;
+  /** What the page's load was given, which has the head of the article it loaded (only an app with texts) */
+  given?: UntypedRouteContext;
 }
 
 /** A route parameter as the URL means it (`a%20b` is `a b`); a malformed escape is kept as written. */
@@ -985,7 +991,12 @@ const enterRoute = async (scrollAction: ScrollAction, popScrollPosition: Offset 
       const load = (component as unknown as ComponentRef).__l;
       if (load && navigationId === _navigationId) {
         _dataLoad = new AbortController();
-        data = await load(routeContext(match), _dataLoad.signal);
+        data = await load(
+          typeof __THANE_CONTENT__ === 'undefined' || __THANE_CONTENT__
+            ? (match.given = routeContext(match))
+            : routeContext(match),
+          _dataLoad.signal,
+        );
         if (data == null && navigationId === _navigationId && match !== notFound) {
           match = notFound;
           continue;
@@ -1028,6 +1039,9 @@ const enterRoute = async (scrollAction: ScrollAction, popScrollPosition: Offset 
       if (typeof __THANE_HEAD__ === 'undefined' || __THANE_HEAD__) {
         const meta = match.route.meta;
         _routeMeta = (typeof meta === 'function' ? meta(routeContext(match)) : meta) ?? {};
+        if (typeof __THANE_CONTENT__ === 'undefined' || __THANE_CONTENT__) {
+          _routeMeta = { ..._routeMeta, ...match.given?.__h };
+        }
         _metaOverrides = {};
         applyRouteMeta();
       } else {

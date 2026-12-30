@@ -211,6 +211,31 @@ export const PersonPage = definePage(
 
 → [Routing](https://thanejs.dev/docs/guide/routing)
 
+## Texts
+
+Documentation, a blog or an about page is Markdown in `content/`, beside `src/`. The file's place is its address:
+`content/docs/first-steps.md` is `/docs/first-steps`. One page shows all of a folder's texts:
+
+```typescript
+// src/app/pages/Doc.ts
+import { definePage, html } from 'thane';
+import { loadArticle } from 'thane/content';
+
+export const DocPage = definePage(
+  '/docs/:slug',
+  loadArticle,
+  ({ data }) => html`
+    <h1>${data.title}</h1>
+    ${data.body}
+  `,
+);
+```
+
+The build checks the links in a text and the components it uses, colours its code, and writes it for search engines and
+agents as well: in the page's HTML, as Markdown at `/docs/first-steps.md`, and in `llms.txt`.
+
+→ [Texts in Markdown](markdown.md)
+
 ## Check
 
 ```bash
@@ -233,25 +258,23 @@ bun run build
 `index.html`. `bun run serve` shows the same build on your machine, and `thane build --prod --prerender` also writes
 the content of each page into its file.
 
-A route with parameters (`/docs/:slug`) has as many pages as its data. Which ones the build writes, and files that code
-makes, are in `src/build.ts`:
+A route with parameters (`/people/:id`) has as many pages as its data. Which ones the build writes, and files that code
+makes, are in `src/build.ts`. (The pages of [texts](#texts) need nothing there.)
 
 ```ts
-import { defineBuild, filesIn } from 'thane/build';
+import { defineBuild } from 'thane/build';
 
-const docs = filesIn('content/docs/*.md').map(({ path, text }) => ({
-  slug: path.replace(/^.*\/|\.md$/g, ''),
-  text,
-}));
+const response = await fetch('https://api.example.com/people');
+const people = (await response.json()) as { id: number; name: string }[];
 
 export default defineBuild({
-  pages: { '/docs/:slug': docs.map(({ slug }) => ({ slug })) },
-  files: Object.fromEntries(docs.map((one) => [`/docs/${one.slug}.json`, JSON.stringify(one)])),
+  pages: { '/people/:id': people.map(({ id }) => ({ id })) },
+  files: Object.fromEntries(people.map((one) => [`/people/${one.id}.json`, JSON.stringify(one)])),
 });
 ```
 
-The build runs it in Bun, on your machine: it can read files, ask a server with `fetch` and `await` the answer, and
-nothing of it goes into the app. The page loads `/docs/first-steps.json` like any other data. `thane dev` writes the
+The build runs it in Bun, on your machine: it can ask a server, read files with `filesIn('data/*.json')` and `await`, and
+nothing of it goes into the app. The page loads `/people/1.json` like any other data. `thane dev` writes the
 files too, and again when `src/build.ts` or a file it read changes; the pages are written by `--prod`. `thane check`
 checks its types and does not run it. With a `siteUrl` in the route table's `meta`, the build lists its pages in
 `sitemap.xml`. For Bun's own functions, install `@types/bun` and put

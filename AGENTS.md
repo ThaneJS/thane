@@ -2,14 +2,13 @@
 
 Thane is a TypeScript UI framework: signals for state, and `html` templates compiled into DOM updates. Nothing re-renders: a component's setup runs once. No JSX, hooks or classes. Run `thane check` after every change.
 
-This page is the manual: every form, every type, [how to start, run, build and publish
-it](#start-run-build-publish), and the common errors with fixes. The package's README, types and source add nothing.
-The examples are one app, its files in PascalCase in the folder of their kind: `components/Button.ts`, never
-`button.component.ts`.
+This page is the manual, with [how to start, run, build and publish](#start-run-build-publish) and the common errors'
+fixes. The package's README, types and source add nothing. The examples are one app. Its files are PascalCase, in the
+folder of their kind: `components/Button.ts`.
 
 **Where data loads.** What a page is about loads in the page's `load`, before it shows:
-`definePage(pattern, load, ({ data }) => …)`. What loads again while it is on screen (a search, a list that is
-edited) is a `computed(async …)`. Never load in an action, `onMount` or a setup.
+`definePage(pattern, load, ({ data }) => …)`. What loads again on screen (a search, an edited list) is a
+`computed(async …)`. Never load in an action, `onMount` or a setup.
 
 ```ts
 // app/stores/Todos.ts
@@ -161,15 +160,16 @@ export default defineRoutes(
     '/todos/:id': {
       component: () => import('./pages/Todo.js').then((m) => m.TodoPage),
       meta: (route) => ({ title: `Todo ${route.params.id}` }),
-      search: { page: searchNumber(1) }, // ?page=2 is route.search.page, no number is 1; also searchFlag, searchOneOf
+      search: { page: searchNumber(1) }, // ?page=2 is route.search.page; no number is 1
       canEnter: async () => (await todos.load()).length > 0 || '/', // true, false or a path
     },
     '/users': {
       component: () => import('./pages/Users.js').then((m) => m.UsersPage),
-      meta: { title: 'Users', description: 'Everyone' }, // also image, canonical, robots, jsonLd
+      meta: { title: 'Users', description: 'Everyone' },
       search: { q: searchString(''), sort: searchString('name') },
     },
     '/users/:id': { component: () => import('./pages/Users.js').then((m) => m.UserPage) },
+    '/docs/:slug': { component: () => import('./pages/Doc.js').then((m) => m.DocPage) },
     '/all': { redirectTo: '/' },
     notFound: { component: NotFound },
     error: { component: Failed }, // a page that did not load
@@ -220,7 +220,7 @@ export const UsersPage = definePage('/users', ({ route }) => {
 });
 
 // definePage(pattern, load, setup): the page on screen stays until the load is done. null shows the notFound route,
-// a throw the error route. A load may await many requests: Promise.all(ids.map((id) => …))
+// a throw the error route.
 export const UserPage = definePage(
   '/users/:id',
   async ({ params }, signal) => {
@@ -233,6 +233,19 @@ export const UserPage = definePage(
   },
 );
 ```
+
+```ts
+// app/pages/Doc.ts
+import { definePage, html } from 'thane';
+import { loadArticle } from 'thane/content';
+
+export const DocPage = definePage('/docs/:slug', loadArticle, ({ data }) => html`<h1>${data.title}</h1>${data.body}`);
+```
+
+That page's text is Markdown: `content/docs/start.md` is `/docs/start` (`index.md`: `/docs`). Its front matter
+(`title`, `description`, `date`, `order`, `draft`, your own) fills the head and is typed in `data`;
+`listArticles('/docs')` lists them. A link is `[Next](next.md#install)`, a component `<Chart year={2026} />`. The build
+writes `.md` copies, `llms.txt` and a feed.
 
 ```ts
 // app/pages/Todo.ts
@@ -311,7 +324,7 @@ The rest of the API:
 - `searchString(fallback?)`, `searchNumber(fallback?)`, `searchFlag()`, `searchOneOf(['name', 'id'], fallback?)`, or
   any `(raw: string | undefined) => T`.
 - Head fields: `title` (without one, the site's `title` as it is), `description`, `image`, `canonical`, `robots`,
-  `type`, `siteName`, `locale`, `jsonLd`. Tags of your own, in `customMeta`: `metaName()`, `metaProperty()`, `linkTag()`.
+  `type`, `siteName`, `locale`, `jsonLd`. Your own, in `customMeta`: `metaName()`, `metaProperty()`, `linkTag()`.
 - `mount()` returns a `MountHandle`, which `unmount(handle)` destroys. A setup gets a `ComponentContext` (`props`,
   `root`, the host element) or a `PageContext` (`route`, `root`; `LoadedPageContext` adds `data`). Types: `Component`, `Ref`, `RoutePaths`.
 
@@ -325,20 +338,20 @@ How it behaves (Thane tests this: test what the app adds):
   `min-height` on `main` keeps the footer still. A path starts with a fixed part: `/:slug` alone is refused.
 - **Styles.** A component renders in its own element, `<todo-list>`, inline until its `:host` has a `display` (a whole
   `repeat()` row: a block). A parent's CSS addresses it as `todo-list`. Its rules reach the components
-  inside it, so the shell's reach every page: write those as `nav > a`, or with a class no page has. The document's are `registerGlobalStyles(tokens, base)`, `css` texts or imported `.css` files.
+  inside it, so the shell's reach every page: write those as `nav > a`, or with a class no page has. The document's are `registerGlobalStyles(tokens, base)`.
 - **A component that mounts itself** has its type written out: `const Tree: Component<{ nodes: Node[] }> =
   defineComponent<{ nodes: Node[] }>(…)`.
 
 ## Start, run, build, publish
 
-`bunx thane init my-app` writes a project, and `bun install` installs it. With npm alone, or beside files that exist,
-`npm install --save-dev thane bun@1.5.0` (the Bun this Thane needs) and write these:
+`bunx thane init my-app` writes a project, and `bun install` installs it. Without Bun, or beside existing files,
+`npm install --save-dev thane bun@1.5.0` and write these:
 
 ```text
 package.json   "type": "module", and the scripts below
 tsconfig.json  { "extends": "thane/tsconfig.json" }
 .gitignore     node_modules, dist, .thane
-index.html     the page: lang, viewport, title, description, icon, an empty <body>. The build adds the script
+index.html     lang, viewport, title, description, icon, an empty <body>. The build adds the script
 src/main.ts    the entry; the app is in src/app/
 public/        copied to the site's root: public/favicon.svg is /favicon.svg
 ```
@@ -352,15 +365,12 @@ public/        copied to the site's root: public/favicon.svg is /favicon.svg
 }
 ```
 
-- `thane dev` serves on port 4200 (`--port 3000`) and updates open pages.
-- `thane build --prod` writes `dist/`: `index.html` and scripts. `console.*` calls are
-  taken out.
-- `thane serve --prod` builds that and serves it: hashed scripts as immutable, the rest as `no-cache`, an unknown path as
-  `index.html`. As `npm start`: `THANE_API_URL=$API_URL thane serve --prod --port $PORT`.
-- `thane --help` lists the options. `thane.config.json` takes them too: `{ "port": 3000 }`.
+- `thane dev` serves on port 4200 (`--port 3000`).
+- `thane build --prod` writes `dist/`, without `console.*` calls.
+- `thane serve --prod` builds and serves it, with `index.html` for an unknown path. As `npm start`: `THANE_API_URL=$API_URL thane serve --prod --port $PORT`.
+- `thane --help` lists the options, which `thane.config.json` takes too.
 
-**An app needs no server.** `dist/` is files: put it on any static host, with `index.html` as the answer for a
-path without a file. The pages load their data in the browser. `thane build --prod --prerender`
+**An app needs no server.** `dist/` is files: put it on any static host, with `index.html` for a path without a file. `thane build --prod --prerender`
 also writes what each page shows into its HTML. `src/build.ts` gives a route with parameters its pages, and writes files:
 
 ```ts
@@ -387,7 +397,6 @@ Bun.serve({
     const { pathname } = new URL(request.url);
     if (pathname.startsWith('/api/')) return Response.json({ error: 'Your API is here' }, { status: 501 });
     if (/-\w{8}\.js$/.test(pathname) && files.has(pathname)) return send(pathname, 'max-age=31536000, immutable');
-    // Each route has its page: /users/index.html
     const page = `${pathname.replace(/\/$/, '')}/index.html`;
     for (const file of [pathname, page]) if (files.has(file)) return send(file);
     return send('/index.html', 'no-cache', request.headers.get('Accept')?.includes('text/html') ? 200 : 404);

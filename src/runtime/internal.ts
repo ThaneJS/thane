@@ -17,7 +17,7 @@ export {
 export { __scopeStyles } from './css-scope.js';
 export { __bindIf, __at, __sv } from './dom-binding.js';
 export { __list, __batchRows, __eachRow, __endRows, __empty, __rowOf, __select } from './list.js';
-export { __mf } from './fragment.js';
+export { __mf, __mt } from './fragment.js';
 export { __tf, __bf } from './foreign.js';
 export { __ac } from './async-computed.js';
 export { __opt } from './action.js';

@@ -213,6 +213,10 @@ routing, and a type error stops the build.
 </tr>
 </table>
 
+Texts are Markdown in `content/`, with the app's components in them. The build checks their links and props like code, and
+writes them for crawlers and agents too: in the page's HTML, as Markdown at `/docs/first-steps.md`, and in `llms.txt`
+([Texts in Markdown](docs/markdown.md)).
+
 For a site, `thane build --prod --prerender` writes each page with the content the app shows on it, and the app takes it
 over when its script has arrived ([Prerendering](https://thanejs.dev/docs/guide/prerendering)).
 

@@ -86,6 +86,9 @@ export interface Head {
   tags: HeadTag[];
 }
 
+/** False in a build of an app that does not import `thane/content` */
+declare const __THANE_CONTENT__: string | false | undefined;
+
 type AnyMeta = SiteMeta & Record<string, unknown>;
 
 /**
@@ -155,6 +158,9 @@ export const resolveHead = (
   meta('twitter:image', image && absolute(image.url));
   meta('twitter:image:alt', image?.alt);
   if (canonical) tags.push({ link: { rel: 'canonical', href: canonical } });
+  if ((typeof __THANE_CONTENT__ === 'undefined' || __THANE_CONTENT__) && m['markdown']) {
+    tags.push({ link: { rel: 'alternate', type: 'text/markdown', href: absolute(String(m['markdown'])) } });
+  }
   if (m.jsonLd) tags.push({ script: { type: 'application/ld+json', text: JSON.stringify(m.jsonLd) } });
   if (custom) {
     for (const key in custom) {

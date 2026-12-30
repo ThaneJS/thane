@@ -36,6 +36,7 @@ export const RUNTIME_HELPER = {
   /** The element that each row of a list copies when its rows are a component: takes its name and the component's class */
   ROW_ELEMENT: '__re',
   MOUNT_FRAGMENT: '__mf',
+  MOUNT_TRACKED: '__mt',
   SIGNAL: '__sig',
   MOUNT_COMPONENT: 'mountComponent',
   /** A binding followed by what it reads as it runs: takes its update function (runtime/signal.ts) */

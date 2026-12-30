@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 function createHandler(root: string) {
   return async (req: Request) => {
-    const pathname = new URL(req.url).pathname;
+    const pathname = decodeURIComponent(new URL(req.url).pathname);
     const clean = pathname === '/' ? '/index.html' : pathname;
     const filePath = resolve(root, '.' + clean);
 
@@ -55,10 +55,17 @@ for (const { dir, offset } of builds) {
   });
 }
 
-// The three apps built with --prerender, on base+20 to base+22. A path without a page gets index.html, as from a
-// host with a fallback: that page holds the content of `/`.
-['prerender', 'prerender-single', 'prerender-routes'].forEach((app, i) => {
-  const root = resolve(process.cwd(), 'e2e', '.build-prod', app);
+// The three apps built with --prerender, on base+20 to base+22, and the content app built three ways, on base+23 to
+// base+25. A path without a page gets index.html, as from a host with a fallback: that page holds the content of `/`.
+[
+  '.build-prod/prerender',
+  '.build-prod/prerender-single',
+  '.build-prod/prerender-routes',
+  '.build-prod/content-prerendered',
+  '.build-prod/content',
+  '.build/content',
+].forEach((app, i) => {
+  const root = resolve(process.cwd(), 'e2e', app);
   if (!existsSync(root)) throw new Error(`The ${app} app build output is missing at ${root}.`);
   const port = portBase + 20 + i;
   serve({ port, development: false, routes: { '/*': createHandler(root) } });

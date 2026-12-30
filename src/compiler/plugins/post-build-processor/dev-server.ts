@@ -147,6 +147,16 @@ export const readRelayMessage = (raw: string): BrowserRelayMessage | null => {
   };
 };
 
+/** Whether a request would rather have Markdown than HTML: it names it, and HTML not or as less wanted */
+export const prefersMarkdown = (accept: string): boolean => {
+  const wanted = (type: string): number => {
+    const entry = accept.split(',').find((one) => one.split(';')[0]!.trim().toLowerCase() === type);
+    return entry === undefined ? 0 : Number(/;\s*q\s*=\s*([\d.]+)/i.exec(entry)?.[1] ?? 1);
+  };
+  const markdown = wanted('text/markdown');
+  return markdown > 0 && markdown >= wanted('text/html');
+};
+
 export class DevServer {
   private serverStarted = false;
   private server: Server<PageSocket> | null = null;
@@ -583,6 +593,15 @@ export class DevServer {
           }
         };
 
+        // An agent that asks for Markdown gets the page's copy in it, at the page's own address
+        const accept = req.headers.get('accept') ?? '';
+        const copy = `${outputFile === '' ? join(canonicalDistDir, 'index') : requestedPath}.md`;
+        if (prefersMarkdown(accept) && !(await isFile(requestedPath)) && (await isFile(copy))) {
+          const response = await compressAndRespond(copy, req, getContentType(copy), 'no-cache');
+          response.headers.append('Vary', 'Accept');
+          return response;
+        }
+
         if (await isFile(requestedPath)) {
           // Development files are revalidated: an asset keeps its name when it is edited, and so does an
           // entry file under --no-hash-file-names, and a reloaded page must see the change. In production a
@@ -616,7 +635,7 @@ export class DevServer {
 
         // Anything else that is not a file: a client route served by index.html (if there is one), or a missing asset.
         // Both can have an extension, /users/jane.doe and /logo.png: a browser asks for HTML where a page is opened
-        const isPage = extname(requestedUrl) === '' || (req.headers.get('accept') ?? '').includes('text/html');
+        const isPage = extname(requestedUrl) === '' || accept.includes('text/html');
         return !isPage || !(await isFile(indexPath))
           ? new Response('Not Found', { status: 404 })
           : compressAndRespond(indexPath, req, getContentType(indexPath), 'no-cache');

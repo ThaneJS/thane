@@ -14,9 +14,12 @@ import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { minifyStylesheet } from '../../bundler.js';
 import type { HeadTag } from '../../../runtime/router-head.js';
+import { markdownAddress } from '../../content/content.js';
+import { listedAddress } from '../../plugins/post-build-processor/sitemap.js';
 import { withHead } from '../../plugins/router-typegen/route-head.js';
 import { getContentType, resolveRequestPath } from '../../utils/index.js';
 import { findBrowser, launchBrowser, NO_BROWSER, NoAnswer, type Browser } from './browser.js';
+import { pageMarkdown } from './page-markdown.js';
 import { HAS_STARTED, prerenderedPage, READ_PAGE, verdict, type Snapshot } from './page.js';
 
 /** One page of the build: a route without parameters, or the one page of an app without routes */
@@ -27,6 +30,8 @@ export interface PrerenderPage {
   file: string;
   /** The tags the build wrote into the file's head, from what the route table says of the route */
   tags?: readonly HeadTag[] | undefined;
+  /** What stands before the route in the page's address, `https://example.com`, for one that is asked for as Markdown */
+  markdownFrom?: string | undefined;
 }
 
 export interface PrerenderOptions {
@@ -45,6 +50,8 @@ export interface PrerenderResult {
   notes: string[];
   /** The tags of the head of each file, as written; null for a page that shows another one to who opens it */
   tags: Map<string, readonly HeadTag[] | null>;
+  /** The page of each file written that was asked for as Markdown, and that a search engine may list */
+  markdown: Map<string, { title: string; text: string }>;
 }
 
 /** The page a host serves for the paths without a page of their own (a route with a parameter): the plain one */
@@ -163,6 +170,7 @@ const readPage = async (
   origin: string,
   path: string,
   isFile: (pathname: string) => boolean,
+  markdownFrom: string | undefined,
 ): Promise<Visit> => {
   const notes: string[] = [];
   const missing = new Map<string, string>();
@@ -317,6 +325,13 @@ const readPage = async (
     });
     if (exceptionDetails) throw new Error(`--prerender could not read ${path}: ${exceptionDetails.text}`);
     const snapshot = JSON.parse(result.value as string) as Snapshot;
+    if (markdownFrom !== undefined && snapshot.started) {
+      const { result: text } = await tab.send('Runtime.evaluate', {
+        expression: `(${pageMarkdown.toString()})(${JSON.stringify(markdownFrom)})`,
+        returnByValue: true,
+      });
+      if (typeof text.value === 'string') snapshot.markdown = text.value;
+    }
     if (unanswered.size > 0) {
       const read = snapshot.started ? 'written' : 'read';
       notes.push(`${path}: ${read} while it waits for ${[...unanswered].sort().join(', ')} (a build asks no server)`);
@@ -408,7 +423,7 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
       visits = await inTurns(
         pages,
         pagesAtOnce(availableParallelism()),
-        (page) => visitPage(browser, server.origin, basePath + page.route, isFile),
+        (page) => visitPage(browser, server.origin, basePath + page.route, isFile, page.markdownFrom),
         () => void browser.close(),
       );
     } finally {
@@ -434,6 +449,7 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
   };
   const written: string[] = [];
   const tags: PrerenderResult['tags'] = new Map();
+  const markdown: PrerenderResult['markdown'] = new Map();
   const keptStylesheets = new Set<string>();
   for (const [index, page] of pages.entries()) {
     const { snapshot, notes: said } = visits[index]!;
@@ -445,7 +461,12 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
     if (elsewhere) tags.set(page.file, null);
     if (!write) continue;
     // The head the page has with the app on it: a title from loaded data is not in the route table
-    const head = { title: snapshot.title || undefined, tags: snapshot.tags ?? [...(page.tags ?? [])] };
+    const head = { title: snapshot.title || undefined, tags: [...(snapshot.tags ?? page.tags ?? [])] };
+    if (snapshot.markdown && listedAddress(head.tags, page.markdownFrom + page.route)) {
+      markdown.set(page.file, { title: snapshot.title, text: snapshot.markdown });
+      const href = page.markdownFrom + markdownAddress(page.route);
+      head.tags.push({ link: { rel: 'alternate', type: 'text/markdown', href } });
+    }
     const html = withHead(plain.get(page.file)!, head, page.tags);
     const result = prerenderedPage(html, snapshot, path, read);
     if (!result) {
@@ -465,5 +486,5 @@ export const prerender = async (options: PrerenderOptions): Promise<PrerenderRes
   // root page stays as it was (a redirect from `/`): a host is told to serve it, so it is always there
   const root = plain.get('index.html');
   if (root !== undefined && !options.ownFallback) await writeFile(join(distDir, FALLBACK_PAGE), root, 'utf8');
-  return { written, notes, tags };
+  return { written, notes, tags, markdown };
 };

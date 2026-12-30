@@ -19,14 +19,27 @@ import { DevServer } from './dev-server.js';
 import { printSizes } from './console-reporting.js';
 import { renameSelectorsInHtml } from '../minification/selector-minifier.js';
 import { minifyHTML } from '../minification/template-minifier.js';
-import { routePages, routeTablesOf, type RoutePage } from '../router-typegen/route-head.js';
+import { routePages, routeTablesOf, type RoutePage, type RouteTableHead } from '../router-typegen/route-head.js';
 import { attributeValue } from '../../utils/html-attributes.js';
 import { createBuildFileReader, type BuildFileOutput } from '../../build-file/build-file.js';
 import { namedFiles } from '../../build-file/outputs.js';
 import { preloadsOf, withModulePreloads } from './module-preloads.js';
-import { listedAddress, MOST_PAGES, SITEMAP, sitemapOf } from './sitemap.js';
+import { listedAddress, MOST_PAGES, ROBOTS, robotsOf, SITEMAP, sitemapOf } from './sitemap.js';
+import { withReaderLinks } from './reader-links.js';
+import type { Content } from '../../content/content.js';
+import {
+  dataFiles,
+  FEED,
+  LLMS,
+  readerFiles,
+  recordOf,
+  siteNames,
+  type SiteFiles,
+  type SiteNames,
+} from '../../content/site-files.js';
+import { articleHead } from '../../../runtime/article-head.js';
 import type { HotUpdate } from '../../cli/hot-updates.js';
-import { FALLBACK_PAGE, prerender, type PrerenderPage } from '../../cli/prerender/prerender.js';
+import { FALLBACK_PAGE, prerender, type PrerenderPage, type PrerenderResult } from '../../cli/prerender/prerender.js';
 
 const NAME = PLUGIN_NAME.POST_BUILD;
 
@@ -68,10 +81,11 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
   const isBuilt = (name: string): boolean => Object.keys(builtOutputs).some((output) => path.basename(output) === name);
   /** The pages the last build wrote: those of the routes, or the one page of an app without routes */
   let writtenPages: PrerenderPage[] = [];
-  /** The files the last build wrote for the app's build file, from the output folder */
-  let writtenFiles: ReadonlyMap<string, string | Uint8Array> = new Map();
-  /** What the build file said when they were written */
-  let writtenFor: BuildFileOutput | null = null;
+  /** The files the last build wrote for the app's build file and for its texts, from the output folder */
+  let writtenFiles: SiteFiles = new Map();
+  /** Those of them that are the build file's, and what it said when they were named */
+  let ownFiles: SiteFiles = new Map();
+  let namedFor: BuildFileOutput | null = null;
 
   /** The app's `src/build.ts`. In an app that is served, a change to what it was made from writes the pages again */
   const buildFile = createBuildFileReader({
@@ -107,10 +121,11 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
   /**
    * `page` with the scripts it needs named in its head, for the browser to fetch beside the entry
    * (module-preloads.ts): the files the entry imports, and the file the route's component is loaded from with
-   * the files that one imports. A build of one file has none to name, and its page is as it was.
+   * the files that one imports, and those of the components in the page's text. A build of one file has none to name,
+   * and its page is as it was.
    */
-  const withPreloads = (page: string, component: string | null): string =>
-    withModulePreloads(page, preloadsOf(builtOutputs, entryOutputs, component).map(addressOf));
+  const withPreloads = (page: string, component: string | null, ofText?: readonly string[]): string =>
+    withModulePreloads(page, preloadsOf(builtOutputs, entryOutputs, component, ofText).map(addressOf));
 
   /** Writes a file of the output that has a folder of its own, and none outside the output folder */
   const writeOutput = async (name: string, content: string | Uint8Array): Promise<void> => {
@@ -121,46 +136,118 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
     await fs.promises.writeFile(file, content);
   };
 
+  /** Writes the files that are not what the last build wrote, removes the ones that are gone, and names what it wrote */
+  const writeFiles = async (files: SiteFiles): Promise<string[]> => {
+    const changed = [...files].filter(([name, content]) => writtenFiles.get(name) !== content);
+    await Promise.all(changed.map(([name, content]) => writeOutput(name, content)));
+    for (const name of writtenFiles.keys()) {
+      if (!files.has(name)) await fs.promises.rm(path.join(outDir, name), { force: true });
+    }
+    writtenFiles = files;
+    return changed.map(([name]) => name);
+  };
+
   /** The routes with parameters that the last build wrote no page for */
   let withoutPages: string[] = [];
 
-  /** Every page of the routes, with the values that the app's build file gives those with parameters */
-  const pagesOf = async (html: string, values: BuildFileOutput['pages']): Promise<RoutePage[]> => {
+  /**
+   * Every page of the routes, with the values that the app's build file gives those with parameters, and with a page for
+   * each of its texts
+   */
+  const pagesOf = async (
+    html: string,
+    given: BuildFileOutput['pages'],
+    content: Content | null,
+  ): Promise<{ pages: RoutePage[]; tables: RouteTableHead[] }> => {
     const { tables } = await routeTablesOf(config.entryPoints, projectRoot);
     for (const { file, notes } of tables) {
       for (const note of notes) logger.verbose(`[route-head] ${path.basename(file)}: ${note}`);
     }
     const patterns = tables.flatMap(({ routes }) => routes.map((route) => route.path)).filter((p) => p.includes(':'));
-    const unknown = Object.keys(values).find((pattern) => !patterns.includes(pattern));
+    const unknown = Object.keys(given).find((pattern) => !patterns.includes(pattern));
     if (unknown !== undefined) {
       const own = patterns.length > 0 ? `The app has ${patterns.join(', ')}.` : 'The app has none.';
       throw new Error(`pages['${unknown}'] is no route with parameters. ${own}`);
     }
+    const values = { ...given };
+    const heads = new Map<string, Record<string, unknown>>();
+    for (const article of content?.articles ?? []) {
+      const { path: address, pattern } = article;
+      heads.set(address, articleHead(recordOf(article)));
+      if (!pattern?.includes(':')) continue;
+      const parts = address.split('/').map(decodeURIComponent);
+      const own = Object.fromEntries(
+        pattern.split('/').flatMap((part, i) => (part.startsWith(':') ? [[part.slice(1), parts[i]!]] : [])),
+      );
+      const others = values[pattern] ?? [];
+      if (!others.some((other) => Object.keys(own).every((name) => other[name] === own[name]))) {
+        values[pattern] = [...others, own];
+      }
+    }
     withoutPages = patterns.filter((pattern) => !values[pattern]?.length);
-    return tables.flatMap((table) => routePages(html, table, values));
+    return { pages: tables.flatMap((table) => routePages(html, table, values, heads)), tables };
   };
 
-  /** The pages of the routes, and what the app's build file adds: pages for its values, and its files */
+  /**
+   * The files of the texts for a reader without the app, but for one the app has itself. `shown` is what `--prerender`
+   * has read of the pages, which are Markdown then too.
+   */
+  const filesForReaders = (
+    content: Content,
+    pages: readonly RoutePage[],
+    site: SiteNames,
+    shown?: PrerenderResult,
+  ): SiteFiles => {
+    const texts = new Set(content.articles.map((article) => article.path));
+    const others = pages.flatMap((page) => {
+      const { address, own, file } = page;
+      const tags = shown?.tags.has(file) ? shown.tags.get(file) : page.tags;
+      const read = shown?.markdown.get(file);
+      const title = page.title ?? read?.title;
+      return title && !texts.has(address) && own && tags && listedAddress(tags, own)
+        ? [{ address, title, description: descriptionIn(tags), text: read?.text }]
+        : [];
+    });
+    return new Map([...readerFiles(content, others, site)].filter(([name]) => !isOwnFile(name)));
+  };
+
+  /** The pages of the routes, and the files of the app's build file and of its texts */
   const plannedOutput = async (
     html: string,
-  ): Promise<{ own: BuildFileOutput | null; pages: RoutePage[]; files: typeof writtenFiles }> => {
+  ): Promise<{ pages: RoutePage[]; files: SiteFiles; texts: { content: Content; site: SiteNames } | null }> => {
     const own = await buildFile.read();
-    if (!own) return { own, pages: isProd ? await pagesOf(html, {}) : [], files: new Map() };
+    const content = (await buildContext.content?.read()) ?? null;
+    /** A development build has one page */
+    const planned = (pages: RoutePage[], tables: RouteTableHead[]): Awaited<ReturnType<typeof plannedOutput>> => {
+      const written = isProd ? pages : [];
+      if (!content) return { pages: written, files: ownFiles, texts: null };
+      const site = siteNames(tables, html);
+      const files = [...dataFiles(content, buildContext.selectorMap), ...filesForReaders(content, pages, site)];
+      return { pages: written, files: new Map([...files, ...ownFiles]), texts: { content, site } };
+    };
+    if (!own) {
+      ownFiles = new Map();
+      if (!isProd && !content) return planned([], []);
+      const { pages, tables } = await pagesOf(isProd ? html : '', {}, content);
+      return planned(pages, tables);
+    }
     try {
       // Read in a development build too, which writes no page: what is wrong is said at once
-      const pages = await pagesOf(isProd ? html : '', own.pages);
-      if (own === writtenFor) return { own, pages: isProd ? pages : [], files: writtenFiles };
+      const { pages, tables } = await pagesOf(isProd ? html : '', own.pages, content);
+      if (own === namedFor && !content) return planned(pages, tables);
       const taken: [string, string][] = [
         ...Object.keys(builtOutputs).map((output): [string, string] => [path.basename(output), 'a script of the app']),
         ...pages.map(({ file, address }): [string, string] => [file, `the page ${address}`]),
+        ...[...(content ? dataFiles(content, undefined).keys() : [])].map((file): [string, string] => [file, 'a text']),
       ];
       if (!pages.some(({ file }) => file === 'index.html')) taken.push(['index.html', 'the page of the app']);
       const { publicInputDir, assetsInputDir, assetsOutputDir } = config;
-      const files = namedFiles(own.files, taken, outDir, [
+      ownFiles = namedFiles(own.files, taken, outDir, [
         [publicInputDir, outDir],
         [assetsInputDir, assetsOutputDir],
       ]);
-      return { own, pages: isProd ? pages : [], files };
+      namedFor = own;
+      return planned(pages, tables);
     } catch (error) {
       throw new Error(`${own.name}: ${(error as Error).message}`);
     }
@@ -171,30 +258,43 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
    * (`about/index.html`), and those of the routes with parameters that the app's build file has values for, with the
    * route's head in it, for crawlers and link-preview bots that do not run JavaScript; the root index.html gets the
    * head of `/`. Each page of a production build names its scripts (withPreloads): the root index.html those of `/`, as
-   * it is that route's page, and the entry's alone in an app without one. The files of the build file come first: with
-   * `--prerender` each page is then written again with the content the app shows on it, which it may load from them.
+   * it is that route's page, and the entry's alone in an app without one. The files of the build file and of the texts
+   * come first: with `--prerender` each page is then written again with the content the app shows on it, which it may
+   * load from them.
    */
   const writePages = async (): Promise<void> => {
     const html = await renderIndexHtml();
     let root = isProd ? withPreloads(html, null) : html;
-    const { own, pages, files } = await plannedOutput(html);
-
-    // Once for what the build file says: a rebuild that it has no part in leaves them
-    if (files !== writtenFiles) {
-      for (const [name, content] of files) await writeOutput(name, content);
-      for (const name of writtenFiles.keys()) {
-        if (!files.has(name)) await fs.promises.rm(path.join(outDir, name), { force: true });
-      }
-      if (files.size > 0) logger.info(NAME, `Wrote ${files.size} file(s) of the build file`);
-      writtenFiles = files;
-      writtenFor = own;
+    const { pages, files, texts } = await plannedOutput(html);
+    const content = texts?.content;
+    const changed = await writeFiles(files);
+    const ownCount = changed.filter((name) => ownFiles.has(name)).length;
+    if (ownCount > 0) logger.info(NAME, `Wrote ${ownCount} file(s) of the build file`);
+    if (content && changed.length > ownCount) {
+      logger.info(NAME, `Wrote ${content.articles.length} text(s) of the content folder, as Markdown too`);
     }
+    if (isProd && texts?.site.origin === '') {
+      logger.info(NAME, "No sitemap.xml, feed.xml or robots.txt: they need the `siteUrl` of the route table's meta");
+    }
+    const articles = new Map(content?.articles.map((article) => [article.path, article]));
+    const readerLinks = (page: string, address: string): string =>
+      withReaderLinks(page, {
+        article: articles.get(address),
+        base: config.base,
+        hasLlms: content !== undefined && (files.has(LLMS) || isOwnFile(LLMS)),
+        hasFeed: files.has(FEED) && !ownFiles.has(FEED),
+        prerendered: !!buildContext.prerender,
+      });
+    if (isProd) root = readerLinks(root, '');
 
     const routes: PrerenderPage[] = [];
     for (const { file, address, pattern, html: page, tags, component } of pages) {
-      const pageHtml = withPreloads(page, component);
+      const ofText = articles.get(address)?.scan.components.map(({ name }) => content!.components.get(name)!.filePath);
+      const pageHtml = readerLinks(withPreloads(page, component, ofText), address);
       const route = address === pattern ? '/' + file.replace(/\/?index\.html$/, '') : address;
-      routes.push({ route, file, tags });
+      // A text has its Markdown from the build
+      const markdownFrom = texts?.site.origin && !articles.has(address) ? texts.site.origin : undefined;
+      routes.push({ route, file, tags, markdownFrom });
       if (file === 'index.html') root = pageHtml;
       else await writeOutput(file, pageHtml);
     }
@@ -210,38 +310,49 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
       if (file === 'index.html' || kept.has(file)) continue;
       await fs.promises.rm(path.join(outDir, file), { force: true });
     }
-    if (!buildContext.prerender) return writeSitemap(pages);
+    const changes = new Map(
+      [...articles].map(([address, { fields }]) => [
+        address,
+        (fields['updated'] ?? fields['date']) as string | undefined,
+      ]),
+    );
+    if (!buildContext.prerender) return writeSitemap(pages, changes);
 
     const { base } = config;
     const ownFallback = isOwnFile(FALLBACK_PAGE);
-    const { written, notes, tags } = await prerender({ distDir: outDir, base, pages: writtenPages, ownFallback });
+    const shown = await prerender({ distDir: outDir, base, pages: writtenPages, ownFallback });
+    const { written, notes, tags } = shown;
+    if (texts) await writeFiles(new Map([...files, ...filesForReaders(texts.content, pages, texts.site, shown)]));
     for (const note of notes) logger.warn(NAME, `Prerender: ${note}`);
     logger.info(NAME, `Prerendered ${written.length} of ${writtenPages.length} page(s)`);
-    await writeSitemap(pages, tags);
+    await writeSitemap(pages, changes, tags);
   };
 
   /** Whether the app has a file of its own for a name that the build would write: in its public folder, or its build file's */
   const isOwnFile = (name: string): boolean =>
-    writtenFiles.has(name) || (!!config.publicInputDir && fs.existsSync(path.join(config.publicInputDir, name)));
+    ownFiles.has(name) || (!!config.publicInputDir && fs.existsSync(path.join(config.publicInputDir, name)));
 
   /**
-   * Lists the pages that search engines are to find, for an app whose route table has a `siteUrl`. `tags` holds the
-   * heads as the pages have them with the app on them, null for a page that shows another one; without it, a page's
-   * head is what the route table says.
+   * Lists the pages that search engines are to find, for an app whose route table has a `siteUrl`, and names the list
+   * in `robots.txt`. `changes` has the day a page was changed, by its address. `tags` holds the heads as the pages have
+   * them with the app on them, null for a page that shows another one; without it, a page's head is what the route table
+   * says.
    */
   const writeSitemap = async (
     pages: readonly RoutePage[],
+    changes: ReadonlyMap<string, string | undefined>,
     tags: ReadonlyMap<string, readonly HeadTag[] | null> = new Map(),
   ): Promise<void> => {
     if (!pages.some((page) => page.own) || isOwnFile(SITEMAP)) return;
-    const addresses = new Set<string>();
+    const addresses = new Map<string, string | undefined>();
     for (const page of pages) {
       const head = tags.has(page.file) ? tags.get(page.file) : page.tags;
       const address = page.own && head && listedAddress(head, page.own);
-      if (address) addresses.add(address);
+      if (address) addresses.set(address, changes.get(page.address));
     }
     if (addresses.size === 0) return;
-    await writeOutput(SITEMAP, sitemapOf([...addresses]));
+    await writeOutput(SITEMAP, sitemapOf(addresses));
+    if (!isOwnFile(ROBOTS)) await writeOutput(ROBOTS, robotsOf(new URL(pages.find((page) => page.own)!.own!).origin));
     const missing = withoutPages.length > 0 ? `, and none of ${withoutPages.join(', ')}: src/build.ts gives them` : '';
     logger.info(NAME, `Wrote ${SITEMAP} with ${addresses.size} of ${pages.length} page(s)${missing}`);
     if (addresses.size > MOST_PAGES) {
@@ -265,6 +376,9 @@ export const PostBuildPlugin = (config: PostBuildOptions): Plugin => {
       );
     }
   };
+
+  const descriptionIn = (tags: readonly HeadTag[]): string | undefined =>
+    tags.flatMap((tag) => ('meta' in tag && tag.meta['name'] === 'description' ? [tag.meta['content']!] : []))[0];
 
   let publicIndexWarned = false;
 

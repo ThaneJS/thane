@@ -35,6 +35,8 @@ export interface Snapshot {
   started: boolean;
   /** Whether the content the app mounted (what follows the marker its content starts at) takes room on the page */
   shown: boolean;
+  /** What the page shows, as Markdown, where the build asked for it */
+  markdown?: string;
 }
 
 /**

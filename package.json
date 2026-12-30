@@ -59,6 +59,11 @@
       "import": "./dist/runtime/router-exports.js",
       "default": "./dist/runtime/router-exports.js"
     },
+    "./content": {
+      "types": "./dist/runtime/content.d.ts",
+      "import": "./dist/runtime/content.js",
+      "default": "./dist/runtime/content.js"
+    },
     "./build": {
       "types": "./dist/compiler/build-file/index.d.ts",
       "import": "./dist/compiler/build-file/index.js",

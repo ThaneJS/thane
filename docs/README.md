@@ -7,6 +7,9 @@ with examples that run. This folder has a start that needs nothing else, and wha
 
 - [Getting Started](getting-started.md): a project, a component, state, a list, loaded data, pages and a build
 
+- [Texts in Markdown](markdown.md): documentation, a blog or any other text as Markdown files, for readers, search engines
+  and agents
+
 ## On thanejs.dev
 
 - [Tutorial](https://thanejs.dev/learn) and [playground](https://thanejs.dev/playground), both in the browser

@@ -81,6 +81,14 @@ describe('the files a page preloads', () => {
       'dist/chunk-router.js',
       'dist/chunk-signal.js',
     ]);
+    // The components of the page's text, whose files it needs as well
+    expect(preloadsOf(OUTPUTS, ['dist/main.js'], 'src/pages/About.ts', ['src/pages/Home.ts'])).toEqual([
+      'dist/chunk-router.js',
+      'dist/chunk-signal.js',
+      'dist/about.js',
+      'dist/home.js',
+      'dist/chunk-list.js',
+    ]);
     // A build of one file has nothing to list
     expect(preloadsOf({ 'dist/main.js': output([], 'src/main.ts') }, ['dist/main.js'], null)).toEqual([]);
   });

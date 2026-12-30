@@ -22,6 +22,7 @@ import { normalisePath, planSelectorRenames } from './selector-minifier.js';
 import { collectFilesRecursively, extractComponentDefinitions, logger, sourceCache } from '../../utils/index.js';
 import { collectModuleGraph, createModuleResolver } from '../../utils/module-graph.js';
 import type { BuildContext } from '../../types.js';
+import { contentEntries } from '../../content/content.js';
 
 const NAME = 'minification';
 
@@ -59,6 +60,10 @@ export const MinificationPlugin = (ctx: BuildContext, options: MinificationOptio
       // or a global stylesheet that names a selector keeps it working). Only the components the entry
       // points reach are planned, so a component elsewhere (another app, a test fixture) takes no
       // short name and shifts none.
+      const reachedFiles = async (): Promise<string[]> => {
+        const texts = contentEntries((await ctx.content?.read()) ?? null);
+        return collectModuleGraph([...options.entryPoints, ...texts], createModuleResolver(projectRoot));
+      };
       const isScript = (file: string): boolean => /\.[cm]?[jt]s$/.test(file) && !/\.d\.[cm]?ts$/.test(file);
       const isCss = (file: string): boolean => file.endsWith('.css');
       const paths = (await collectFilesRecursively(projectRoot, (name) => isScript(name) || isCss(name))).filter(
@@ -68,7 +73,7 @@ export const MinificationPlugin = (ctx: BuildContext, options: MinificationOptio
         readParsed(paths.filter(isScript)),
         readAll(paths.filter(isCss)),
         fs.promises.readFile(options.htmlPath, 'utf8').catch(() => ''),
-        collectModuleGraph(options.entryPoints, createModuleResolver(projectRoot)),
+        reachedFiles(),
       ]);
 
       // Only the project's own components are renamed. Every selector the build knows of is

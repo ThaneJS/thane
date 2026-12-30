@@ -80,10 +80,13 @@ const placeholderOf = (node: ts.Expression, reader: TemplateReader): string | nu
     return add({ componentName, selector: component.selector, propsExpression, slots });
   }
   const fragment = ts.isIdentifier(node) ? file.names.fragments.get(node.text) : undefined;
-  // A prop of the component typed Fragment is one too: the template the parent passed, mounted here
-  if (!fragment && !isSlotRead(node, reader)) return null;
+  // A prop of the component typed Fragment is one too: the template the parent passed, mounted here. And so is the text
+  // of an article, `${data.body}`: a page has it for good, and one that a prop or a signal gives may be another later
+  const body = !fragment && !isSlotRead(node, reader) ? articleBodyOf(node, reader) : undefined;
+  if (body === null) return null;
   return (
-    fragment?.staticText ?? add({ componentName: node.getText(), selector: '', propsExpression: '', fragment: true })
+    fragment?.staticText ??
+    add({ componentName: node.getText(), selector: '', propsExpression: '', fragment: true, ...body })
   );
 };
 
@@ -93,6 +96,28 @@ const isSlotRead = (node: ts.Expression, { slotProps }: TemplateReader): boolean
   ts.isIdentifier(node.expression) &&
   node.expression.text === 'props' &&
   slotProps.has(node.name.text);
+
+/** Whether an expression names what a `when()` or a `repeat()` gives its function, whose code reads it its own way */
+const namesGiven = (node: ts.Node): boolean => {
+  if (ts.isIdentifier(node)) {
+    let by = declarationOf(node)?.by;
+    while (by && ts.isBindingElement(by)) by = by.parent.parent;
+    const taker = by && ts.isParameterDeclaration(by) ? by.parent.parent : undefined;
+    if (taker && (isFunctionCall(taker, FN.WHEN) || isFunctionCall(taker, FN.REPEAT))) return true;
+  }
+  return node.forEachChild((child) => namesGiven(child) || undefined) ?? false;
+};
+
+/**
+ * How the text of an article (`ArticleBody`, by its type) is mounted: once where a member of a plain value has it
+ * (`data.body`), and tracked anywhere else (`props.article.body`, `shown().body`). Null for anything else.
+ */
+const articleBodyOf = (node: ts.Expression, { file }: TemplateReader): { tracked?: true } | null => {
+  if (!file.options.types?.isArticleBody(file.filePath, node.getStart(), node.end) || namesGiven(node)) return null;
+  let root: ts.Expression = node;
+  while (ts.isPropertyAccessExpression(root)) root = root.expression;
+  return ts.isIdentifier(root) && root.text !== 'props' ? {} : { tracked: true };
+};
 
 /**
  * A child call's props as the parent's code passes them: each html template that is a prop's value (written there, or
@@ -128,6 +153,16 @@ const refuseTemplateValue = (expr: ts.Expression, { file }: TemplateReader): voi
   const value = unwrapParens(expr);
   if (isFunctionCall(value, FN.WHEN) || isFunctionCall(value, FN.REPEAT)) return;
   if (!file.options.types?.isTemplate(file.filePath, value.getStart(), value.end)) return;
+  if (file.options.types.isArticleBody(file.filePath, value.getStart(), value.end)) {
+    file.errors.push(
+      new TemplateError(
+        ErrorCode.REQUIRE_CONST_TAGGED_TEMPLATES,
+        `\`\${${snippet(value.getText(), 40)}}\` is the text of an article that a \`repeat()\` or a \`when()\` gives its function, which cannot mount it.`,
+        'Make a component that is given the article and shows its `body`, and write that here: `${ArticleText({ article })}`.',
+      ).at(value.getStart()),
+    );
+    return;
+  }
   file.errors.push(
     new TemplateError(
       ErrorCode.REQUIRE_CONST_TAGGED_TEMPLATES,

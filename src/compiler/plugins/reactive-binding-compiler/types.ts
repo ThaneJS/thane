@@ -49,6 +49,8 @@ export interface ChildMount extends ChildCall {
   selector: string;
   /** An imported fragment: mounted before its placeholder, which stays */
   fragment?: true;
+  /** A fragment that may be another one later: it is asked for again when a signal it reads has changed */
+  tracked?: boolean;
   /** Where in its props object the templates compiled for it to mount are (slots): the properties' indices */
   slots?: number[];
 }

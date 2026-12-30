@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import * as ts from 'typescript/ast';
 import { parse } from '../typescript.js';
 import {
@@ -39,7 +39,18 @@ import { optimisticEdits } from '../plugins/async-computed/optimistic.js';
 import { transformDefineComponentSource } from '../plugins/reactive-binding-compiler/index.js';
 import { UNTYPED, type CalleeKinds } from '../utils/callee-kinds.js';
 import { logger } from '../utils/index.js';
-import { TEST_TSCONFIG, buildAndReadJs, createTempProject, removeTempProject, runTypeCheck } from './build-project.js';
+import {
+  TEST_TSCONFIG,
+  buildAndReadJs,
+  createTempProject,
+  createTestBuildConfig,
+  removeTempProject,
+  runTypeCheck,
+} from './build-project.js';
+import { runCheck } from '../cli/check.js';
+import { articleOf } from '../content/articles.js';
+import { problemAt } from '../content/content.js';
+import { WRONG_TEXTS, WRONG_TEXTS_APP } from './wrong-texts.js';
 
 /** The longest a diagnostic's sentence may be */
 const MAX = 160;
@@ -859,6 +870,10 @@ beforeAll(async () => {
     reported,
     located,
   ]);
+  // The type check's word for such a value: the text of an article, which a row is given
+  const bodies: CalleeKinds = { ...templates, isArticleBody: () => true };
+  const row = component(`<ul>\${repeat(items(), (item) => html\`<li>\${item.body}</li>\`)}</ul>`);
+  take(ErrorCode.REQUIRE_CONST_TAGGED_TEMPLATES, await compile(row, bodies), [reported, located]);
   // The type check's word for what is changed: plain data, which one name holds as a signal and one as a computed
   const inPlace = parse(FILE, IN_PLACE);
   const held: CalleeKinds = {
@@ -939,7 +954,36 @@ beforeAll(async () => {
   } finally {
     await removeTempProject(dead);
   }
+
+  // The texts of an app: what the build reads of them, and the type check of their components' props
+  const { 'src/main.ts': app, ...appFiles } = WRONG_TEXTS_APP;
+  const texts = await createTempProject(app!, {
+    ...appFiles,
+    ...Object.fromEntries(Object.entries(WRONG_TEXTS).map(([name, text]) => [`content/${name}`, text])),
+  });
+  try {
+    const found = (await quietly(() => runCheck(createTestBuildConfig(texts)))).map(
+      ({ severity, code, message, fix, file, line, column }): Diagnostic =>
+        createDiagnostic(severity, code as ErrorCode, message, fix!, { file: file!, line: line!, column: column! }),
+    );
+    // A name that Windows gives no file
+    const unnamed = articleOf(join(texts.root, 'content'), 'docs/what?.md', '# T\n');
+    found.push(...unnamed.problems.fields.map((problem) => problemAt(unnamed, ErrorCode.CONTENT_FIELDS, problem)));
+    missed.push(...found.filter((d) => !d.code.startsWith('THANE44')).map((d) => `${d.code} ${d.message}`));
+    for (const code of CONTENT_CODES) take(code, found, []);
+    for (const pool of [reported, located]) pool.push(...found);
+  } finally {
+    await removeTempProject(texts);
+  }
 }, 120_000);
+
+const CONTENT_CODES = [
+  ErrorCode.CONTENT_FIELDS,
+  ErrorCode.CONTENT_ADDRESS,
+  ErrorCode.CONTENT_LINK,
+  ErrorCode.CONTENT_MARKUP,
+  ErrorCode.CONTENT_COMPONENT,
+];
 
 afterAll(() => {
   if (scratch) rmSync(scratch, { recursive: true, force: true });
@@ -1014,6 +1058,9 @@ describe('every diagnostic', () => {
         ErrorCode.WHEN_ARGUMENTS,
         ErrorCode.TAG_VALUE,
         ErrorCode.DIRECTIVE_ATTRIBUTE,
+        ErrorCode.CONTENT_FIELDS,
+        ErrorCode.CONTENT_ADDRESS,
+        ErrorCode.CONTENT_LINK,
       ]),
     );
   });
@@ -1100,7 +1147,17 @@ const textsOf = (node: ts.Expression, file: ts.SourceFile): string[] => {
 /** The code, message and fix arguments of a call that reports, by the name it is called under */
 const reportOf = (
   node: ts.Node,
+  path: string,
 ): { code?: ts.Expression | undefined; message: ts.Expression; fix: ts.Expression } | null => {
+  // What is wrong with a text (content/), as an object
+  if (ts.isObjectLiteralExpression(node) && dirname(path) === join(COMPILER, 'content')) {
+    const valueOf = (name: string): ts.Expression | undefined =>
+      node.properties
+        .filter(ts.isPropertyAssignment)
+        .find((property) => ts.isIdentifier(property.name) && property.name.text === name)?.initializer;
+    const [message, fix] = [valueOf('message'), valueOf('fix')];
+    return message && fix ? { message, fix } : null;
+  }
   if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return null;
   if (!ts.isIdentifier(node.expression)) return null;
   const name = node.expression.text;
@@ -1119,7 +1176,7 @@ const places: Place[] = sourcesOf(COMPILER).flatMap((path) => {
   const file = parse(path, readFileSync(path, 'utf8'));
   const found: Place[] = [];
   const visit = (node: ts.Node): void => {
-    const report = reportOf(node);
+    const report = reportOf(node, path);
     if (report) {
       found.push({
         where: `${relative(COMPILER, path).replaceAll('\\', '/')}:${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`,

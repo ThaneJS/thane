@@ -5,7 +5,7 @@
  * fragment used in its own module is inlined instead, and needs none of this.
  */
 
-import { __endAll, type Cleanups } from './signal.js';
+import { __endAll, __track, untrack, type Cleanups } from './signal.js';
 
 /** @internal */
 export interface FragmentContext {
@@ -39,4 +39,29 @@ export const __mf = (anchor: Node, fragment: CompiledFragment | undefined): (() 
     else place();
   }
   return () => __endAll(cleanups);
+};
+
+/**
+ * Mounts what `read` gives before `anchor`, and what it gives later in its place, when a signal it reads has changed:
+ * the text of an article that a component is given.
+ * @internal — emitted by the compiler; not part of the public API.
+ */
+export const __mt = (anchor: Node, read: () => CompiledFragment | undefined): (() => void) => {
+  const start = anchor.parentNode!.insertBefore(document.createComment(''), anchor);
+  let shown: CompiledFragment | undefined;
+  let end: (() => void) | undefined;
+  const stop = __track(() => {
+    const next = read();
+    if (end && next === shown) return;
+    shown = next;
+    untrack(() => {
+      end?.();
+      while (start.nextSibling !== anchor) start.nextSibling!.remove();
+      end = __mf(anchor, next);
+    });
+  });
+  return () => {
+    stop();
+    end?.();
+  };
 };

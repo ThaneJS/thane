@@ -78,6 +78,14 @@ export enum ErrorCode {
   COMPONENT_SELECTOR = 'THANE438',
   // A lint rule's: what only the app's build file may import, in a module of the app
   NO_BUILD_MODULE_IN_APP = 'THANE439',
+
+  // The texts of an app, in its `content/` folder: their front matter, their addresses, their links and images, what
+  // Markdown cannot show, and the components in them
+  CONTENT_FIELDS = 'THANE440',
+  CONTENT_ADDRESS = 'THANE441',
+  CONTENT_LINK = 'THANE442',
+  CONTENT_MARKUP = 'THANE443',
+  CONTENT_COMPONENT = 'THANE444',
 }
 
 /** What `lint` in thane.config.json sets a code to: left out, or reported as a warning or an error */

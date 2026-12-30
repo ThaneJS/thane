@@ -121,6 +121,7 @@ const KEPT: Record<string, EntrySurface> = {
       '__endRows',
       '__list',
       '__mf',
+      '__mt',
       '__opt',
       '__pf',
       '__pk',
@@ -138,6 +139,10 @@ const KEPT: Record<string, EntrySurface> = {
       'mountComponent',
     ],
     types: [],
+  },
+  'thane/content': {
+    values: ['listArticles', 'loadArticle'],
+    types: ['Article', 'ArticleBody', 'ArticleHeading', 'ArticleInfo', 'ContentFolder'],
   },
   // What an app's src/build.ts imports: it runs in Bun, and not in the app
   'thane/build': { values: ['defineBuild', 'filesIn'], types: ['BuildFile', 'TextFile'] },

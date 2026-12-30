@@ -149,6 +149,8 @@ export interface WatchOptions {
   root: string;
   /** Folders under it that the build writes into, which are not watched */
   ignored?: string[];
+  /** A folder whose every file is one the build reads, asked for after each build: undefined while there is none */
+  folder?: () => Promise<string | undefined>;
 }
 
 export interface Bundler {
@@ -630,7 +632,7 @@ export const createBundler = (options: BundleOptions): Bundler => {
    * folders of packages too; after one that did not, what else is written in them (a tool's cache) starts nothing. It
    * builds again when two looks in a row agree, which is when the install has ended.
    */
-  const watch = async ({ root, ignored = [] }: WatchOptions): Promise<void> => {
+  const watch = async ({ root, ignored = [], folder: folderRead }: WatchOptions): Promise<void> => {
     const skipped = ignored.map((folder) => path.resolve(folder));
     const isSkipped = (file: string): boolean =>
       path
@@ -652,6 +654,9 @@ export const createBundler = (options: BundleOptions): Bundler => {
     /** Each file the last build read, with its content then; and the folders they are in, as the build named them */
     let inputs = new Map<string, string | null>();
     let inputFolders = new Set<string>();
+    /** The folder that is read whole, and the files the last build found in it, failed or not */
+    let whole: string | undefined;
+    let wholeFiles = new Map<string, string | null>();
     let failed = false;
     const lockfiles = upwards(root).flatMap((folder) => LOCKFILES.map((name) => path.join(folder, name)));
     const packageFolders = upwards(root).map((folder) => path.join(folder, 'node_modules'));
@@ -665,6 +670,18 @@ export const createBundler = (options: BundleOptions): Bundler => {
     let again = false;
     let stopped = false;
 
+    /** The files in a folder and the ones below it, without those of a tool */
+    const filesUnder = (folder: string): string[] => {
+      try {
+        return fs
+          .readdirSync(folder, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => path.join(entry.parentPath, entry.name))
+          .filter((file) => !isSkipped(file));
+      } catch {
+        return [];
+      }
+    };
     /** Each file's time and size, none for one that is not there */
     const statsOf = (files: readonly string[]): Promise<({ mtimeMs: number; size: number } | undefined)[]> =>
       Promise.all(files.map((file) => fs.promises.stat(file).catch(() => undefined)));
@@ -718,6 +735,12 @@ export const createBundler = (options: BundleOptions): Bundler => {
             written ||= Math.floor(fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) > started;
           }
         }
+        whole = await folderRead?.().catch(() => undefined);
+        wholeFiles = new Map();
+        for (const file of whole ? filesUnder(whole) : []) {
+          wholeFiles.set(keyOf(file), contentOf(file));
+          written ||= Math.floor(fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) > started;
+        }
         // What is written later than this look, the next one at the packages sees
         const packages = await statsOf(packageFiles);
         builtOn = stateOfPackages(installs, packages);
@@ -752,6 +775,15 @@ export const createBundler = (options: BundleOptions): Bundler => {
         return;
       }
       if (isSkipped(file)) return;
+      if (whole && (file === whole || file.startsWith(whole + path.sep))) {
+        follow();
+        // A file of it that is new, another or gone, and a folder that is any of these with what is in it
+        const now = new Map(filesUnder(whole).map((one) => [keyOf(one), contentOf(one)]));
+        const same =
+          now.size === wholeFiles.size && [...now].every(([one, content]) => wholeFiles.get(one) === content);
+        if (!same) schedule();
+        return;
+      }
       const isFolder = fs.statSync(file, { throwIfNoEntry: false })?.isDirectory() ?? false;
       if (isFolder) follow();
       if (failed && (isFolder || SOURCE.test(name))) schedule();
