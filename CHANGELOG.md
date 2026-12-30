@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A prerendered page has the title and the head tags that the page itself gives.** What `setMeta()` sets, and what a route's `meta` function returns, was right in the browser and missing in the file that `thane build --prerender` writes, so a link preview showed the title of the route table, or none. The build now reads the head from the page it has opened, as it reads the content. An app built with `--prerender` grows by about 50 bytes for it, before compression.
+- **A field that no route has is a type error.** `'/about': { component: AboutPage, title: 'About' }` built, and the title was never shown, as a route's head is in its `meta`. The error says so. The same goes for the names of other routers, such as `canActivate`.
 
 ### Changed
 

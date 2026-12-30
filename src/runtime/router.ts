@@ -368,21 +368,21 @@ interface RouterConfig {
 /**
  * Validates the route table at the type level. Root-level params are disallowed: `/:anything` is rejected, every
  * route must begin with a static segment. A route's key is its path: the names without a slash are `notFound`,
- * `error` and `loading`. A route's head fields are the built-in and the custom ones, and a page is mounted at its own
- * pattern.
+ * `error` and `loading`. A route has the fields of a route and no other, its head fields are the built-in and the custom
+ * ones, and a page is mounted at its own pattern.
  */
 type ValidateRoutes<T, C extends CustomMetaFields> = {
   [K in keyof T]: K extends 'loading'
     ? CheckPage<T[K], K> & CheckProps<T[K]>
     : K extends 'notFound' | 'error'
-      ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
+      ? CheckRoute<T[K], C> & CheckFields<T[K]> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
       : K extends `/:${string}`
         ? never
         : [WrongStar<K>] extends [never]
           ? K extends '/*'
-            ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckEveryAddress<T[K]>
+            ? CheckRoute<T[K], C> & CheckFields<T[K]> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckEveryAddress<T[K]>
             : K extends `/${string}`
-              ? CheckRoute<T[K], C> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
+              ? CheckRoute<T[K], C> & CheckFields<T[K]> & CheckPage<T[K], K> & CheckLoader<T[K]> & CheckProps<T[K]>
               : NoPath
           : WrongStar<K>;
 };
@@ -464,6 +464,20 @@ type CheckProps<R> = R extends { component: infer Comp }
         ? { component: Comp extends () => Promise<unknown> ? () => Promise<NeedsProps> : NeedsProps }
         : unknown
   : unknown;
+
+/**
+ * A field that no route has does nothing, so it is an error, which TypeScript itself does not report here. The message
+ * is in a list: a text beside the text of a `title` would make the whole route `never`, and be shown nowhere.
+ */
+type CheckFields<R> = 0 extends 1 & R
+  ? unknown
+  : [Exclude<keyof R, keyof PageRoute>] extends [never]
+    ? unknown
+    : { [K in Exclude<keyof R, keyof PageRoute> & string]: [K extends keyof RouteMeta ? HeadField<K> : NoField] };
+/** What the type checker shows for a head field beside `meta` */
+type HeadField<K extends string> = `The ${K} of a route's page goes into its meta: { component: …, meta: { ${K}: … } }`;
+/** What the type checker shows for any other field that no route has */
+type NoField = "A route has 'component', 'meta', 'canEnter' and 'search', or 'redirectTo' alone.";
 
 /** Each head field a route sets, typed as the field is: a field that does not exist is `never` */
 type CheckMeta<M, F> = { [K in keyof M]: K extends keyof F ? F[K] : never };

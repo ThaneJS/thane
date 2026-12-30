@@ -43,6 +43,9 @@ const VALID: Record<string, string> = {
   'a component alone, with a target and props': 'mount(plain, { target: document.body, props: {} });\n  mount(plain);',
   'a component whose props are all optional, as a route’s component':
     "const card = defineComponent<{ label?: string }>(({ props }) => html`${props.label ?? ''}`);\n  defineRoutes({ '/about': { component: card }, notFound: { component: () => Promise.resolve(card) } });",
+  'a route with every field it can have':
+    "defineRoutes({ '/about': { component: aboutPage, meta: { title: 'About' }, canEnter: () => true, search: {} }, '/old': { redirectTo: '/about' }, notFound: { component: plain } });",
+  'a route that is not typed': 'defineRoutes({ "/about": JSON.parse(""), notFound: { component: plain } });',
   'a loader whose module is not typed':
     "defineRoutes({ '/': { component: untyped }, notFound: { component: plain } });",
 };
@@ -106,6 +109,22 @@ const INVALID: Record<string, [string, RegExp]> = {
   'a route whose key is no path': [
     'defineRoutes({ about: { component: plain }, notFound: { component: plain } });',
     /A route's key is its path, '\/about', or one of 'notFound', 'error' and 'loading'/,
+  ],
+  'a title beside meta, as other routers have it': [
+    "defineRoutes({ '/about': { component: aboutPage, title: 'About' }, notFound: { component: plain } });",
+    /The title of a route's page goes into its meta: \{ component: …, meta: \{ title: … \} \}/,
+  ],
+  'a head field beside meta, on the page of an address there is not': [
+    "defineRoutes({ notFound: { component: plain, robots: 'noindex' } });",
+    /The robots of a route's page goes into its meta/,
+  ],
+  "a guard by another router's name": [
+    "defineRoutes({ '/about': { component: aboutPage, canActivate: () => true }, notFound: { component: plain } });",
+    /A route has 'component', 'meta', 'canEnter' and 'search', or 'redirectTo' alone\./,
+  ],
+  'a field that no route has, beside redirectTo': [
+    "defineRoutes({ '/about': { component: aboutPage }, '/old': { redirectTo: '/about', pathMatch: 'full' }, notFound: { component: plain } });",
+    /A route has 'component', 'meta', 'canEnter' and 'search', or 'redirectTo' alone\./,
   ],
   'props, on a page': [
     "definePage('/about', ({ props }) => html`${String(props)}`);",
