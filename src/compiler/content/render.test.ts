@@ -1,7 +1,16 @@
 /** What a build makes of a text (scan.ts, render.ts, highlight.ts): the page's HTML, and the Markdown for a reader */
 import { describe, expect, test } from 'bun:test';
 import { highlighted } from './highlight.js';
-import { calloutProblems, leadingTitle, markdownOf, plainHtml, render, withElements, type Body } from './render.js';
+import {
+  calloutProblems,
+  componentEditsFor,
+  leadingTitle,
+  markdownOf,
+  plainHtml,
+  render,
+  withElements,
+  type Body,
+} from './render.js';
 import { scan } from './scan.js';
 
 const rendered = (text: string, sizes = new Map<string, { width: number; height: number }>()) =>
@@ -105,6 +114,25 @@ describe('components in a text', () => {
     expect(named.html).toContain('<x-box data-thane-part></x-box>');
     expect(plainHtml(body)).toContain('<p>Inside.</p>');
     expect(plainHtml(body)).not.toContain('data-thane-part');
+  });
+
+  test('in the Markdown of a text, each is what the page shows of it', () => {
+    const copy = (text: string, ...shown: string[]): string => {
+      const found = scan(text, 0);
+      return markdownOf(text, 0, found, componentEditsFor(text, found, shown));
+    };
+    // One in a line is a part of the sentence
+    expect(copy('Costs <Price /> now, or <Price old /> then.', '£3\n\nin all', '£4')).toBe(
+      'Costs £3 in all now, or £4 then.',
+    );
+    // One on its own lines stands apart, in the quote or the list that it is in
+    expect(copy('Above.\n<Chart />\nBelow.', '| a |\n| - |')).toBe('Above.\n\n| a |\n| - |\n\nBelow.');
+    expect(copy('> One.\n>\n> <Chart />', 'a\n\nb')).toBe('> One.\n>\n> a\n> \n> b');
+    // With all between its tags, and the components in it
+    expect(copy('<Box>\n\nText with <Price />.\n\n</Box>\n\nAfter.', 'The box.')).toBe('The box.\n\nAfter.');
+    // One that shows nothing to read keeps its name, and so do all where the page has another number of them
+    expect(copy('<Game />\n\n<Chart />', '', 'A chart.')).toBe('<Game />\n\nA chart.');
+    expect(copy('<Game />\n\n<Chart />', 'A chart.')).toBe('<Game />\n\n<Chart />');
   });
 
   test('a tag in code, with a backslash, or of HTML is no component', () => {

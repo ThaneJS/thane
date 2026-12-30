@@ -334,7 +334,7 @@ export const componentEditsFor = (text: string, scan: Scan, shown: readonly stri
     if (!block) return [{ start, end: closing?.end ?? end, text: shown[i].replace(/\\?\n+/g, ' ') }];
     const after = closing?.end ?? end;
     // A paragraph right above or below it is no part of it
-    const above = /\n[ \t>]*\S[^\n]*\n[ \t>]*$/.test(`\n${text.slice(0, start)}`) ? `\n${prefix}` : '';
+    const above = /\n[ \t>]*[^\s>][^\n]*\n[ \t>]*$/.test(`\n${text.slice(0, start)}`) ? `\n${prefix}` : '';
     const below = /^[ \t]*\n[ \t>]*[^\s>]/.test(text.slice(after)) ? `\n${prefix}` : '';
     return [{ start, end: after, text: above + shown[i].replace(/\n/g, `\n${prefix}`) + below }];
   });
