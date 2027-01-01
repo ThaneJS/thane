@@ -30,6 +30,6 @@ export const HardeningTrackedBindings = defineComponent(() => {
     <div class="tb-else">${when(overLimit(size()), html`<b>over</b>`, html`<i>${withUnit(0)}</i>`)}</div>
     <ul class="tb-list">${repeat(firstFew(rows()), (row) => html`<li>${row.id}: ${withUnit(row.n)}</li>`, { key: 'id' })}</ul>
     <ul class="tb-rows">${repeat(rows(), (row, i) => html`<li title=${withUnit(row.n)}><b>${withUnit(i)}</b> ${when(overLimit(row.n), html`<em>${withUnit(row.n)}</em>`)}</li>`, { key: 'id' })}</ul>
-    <div class="tb-kid-host">${when(kid(), html`${HardeningTrackedKid({ n: 4 })}`)}</div>
+    <div class="tb-kid-host">${when(kid(), HardeningTrackedKid({ n: 4 }))}</div>
   </div>`;
 });

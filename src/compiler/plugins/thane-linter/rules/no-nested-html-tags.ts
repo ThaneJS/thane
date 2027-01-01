@@ -9,6 +9,8 @@
  *   html`<div>${when(show(), html`<p>Yes</p>`)}</div>`            // ✅ directive arguments
  *   html`${Card({ body: html`<p>${note()}</p>` })}`               // ✅ a slot
  *
+ * One around a component and nothing else is the compiler's to report (THANE019, template-source.ts).
+ *
  *   html`<div title=${show() ? html`<b>a</b>` : ''}>x</div>`      // ❌ THANE404: in a tag
  *   html`<div title=${html`<b>a</b>`}>x</div>`                    // ❌ THANE404: the value of an attribute
  *   html`<div>${label(html`<b>a</b>`)}</div>`                     // ❌ THANE404: a plain value

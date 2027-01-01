@@ -72,16 +72,11 @@ export const throughRows = (expression: string, rows: readonly RepeatBlock[], ow
 };
 
 /**
- * A child call's props (`props`, the argument as written, with its templates compiled: `slots` are their places
- * among the properties) as the parent passes them, or undefined when they are passed as written. `rows` are the
- * list rows around the call, outermost first, and `name` starts the names of the signals the parent keeps.
+ * A child call's props (`props`, the argument as written, with a name in the place of each slot) as the parent
+ * passes them, or undefined when they are passed as written. `rows` are the list rows around the call, outermost
+ * first, and `name` starts the names of the signals the parent keeps.
  */
-export const childProps = (
-  props: string,
-  slots: readonly number[],
-  rows: readonly RepeatBlock[],
-  name: string,
-): ChildProps | undefined => {
+export const childProps = (props: string, rows: readonly RepeatBlock[], name: string): ChildProps | undefined => {
   const source = parseExpression(props);
   const statement = source.statements[0];
   if (!statement || !ts.isExpressionStatement(statement) || !ts.isParenthesizedExpression(statement.expression)) {
@@ -107,7 +102,7 @@ export const childProps = (
     end: node.end - 1,
   });
 
-  object.properties.forEach((property, index) => {
+  object.properties.forEach((property) => {
     if (ts.isSpreadAssignment(property)) {
       const spread = text(property.expression);
       // The parent's own props, spread, are read as they are now (a getter among them gives its value), and
@@ -115,7 +110,6 @@ export const childProps = (
       remounts ||= extractSignalsFromExpression(spread).length > 0;
       return;
     }
-    if (slots.includes(index)) return;
     // The value, as an expression to follow, and as one to write where the parent keeps it
     let read: string;
     let value: string;

@@ -93,7 +93,7 @@ export const TodoList = defineComponent<{ heading: string; footer?: Fragment }>(
           <ul class:busy=${todos.loading()}>
             ${repeat(
               shown(),
-              // Plain names, the item and its index: not ({ title }) =>
+              // Plain names: not ({ title }) =>
               (todo, index) => html`
                 <li class:done=${todo.done} style="opacity: ${todo.done ? 0.5 : 1}" @click=${toggle(todo)}>
                   ${index + 1}. ${todo.title}
@@ -129,8 +129,9 @@ export const TodoList = defineComponent<{ heading: string; footer?: Fragment }>(
 
 In a template:
 
-- Content `${…}` takes text, a number, a template, a child component call, `when()` or `repeat()`. A ternary or `??`
-  of text is a value; `c && 'text'` is refused.
+- Content `${…}` takes text, a number, a template, a component call, `when()` or `repeat()`. A ternary or `??` of text
+  is a value; `c && 'text'` is refused.
+- In a `when()` branch or a slot, a lone component or `when()` is written without a template around it.
 - `name=${…}` binds an attribute (`null` or `undefined` leaves it out; `disabled` and such take a
   boolean), `class:name=${condition}` toggles a class, and `bind:value` takes a `Signal<string>` itself,
   `bind:checked` a `Signal<boolean>`.
@@ -141,7 +142,7 @@ In a template:
   `e.currentTarget` is typed; in a row, cast `e.target`. Modifiers chain (`@keydown.enter.prevent`): `.prevent`,
   `.stop`, `.self`, `.once`, `.passive`, `.capture`, and the keys `.enter`, `.tab`, `.delete`, `.esc`, `.escape`,
   `.space`, `.up`, `.down`, `.left`, `.right`.
-- A `repeat()` row is one element or one child component call; `key` is a property's name or `(item) => id`. A child given the row's item is mounted again for a new item object: keep a row's state in the list's component
+- A `repeat()` row is one element or component call; `key` is a property's name or `(item) => id`. A child given the row's item is mounted again for a new item object: keep a row's state in the list's component
   or a store.
 - In `` when(value, (v) => html`…`) `` `v` is the value while truthy (not `0`, `''`); given `todos` itself, what
   it loaded. A hidden branch's components are destroyed.
@@ -175,7 +176,7 @@ export default defineRoutes(
     error: { component: Failed }, // a page that did not load
     loading: { color: 'teal' }, // the bar meanwhile, or { component: Loading }
   },
-  { meta: { siteUrl: 'https://todos.example', title: 'Todos', titleTemplate: '%s | Todos' } }, // the site's own head
+  { meta: { siteUrl: 'https://todos.example', title: 'Todos', titleTemplate: '%s | Todos' } },
 );
 ```
 
@@ -194,7 +195,7 @@ export const UsersPage = definePage('/users', ({ route }) => {
     const response = await send(`/api/users?q=${encodeURIComponent(q())}&sort=${sort()}`, { signal });
     return (await response.json()) as User[];
   });
-  // The address follows the fields, and the page stays: navigate() to another query mounts it again
+  // The address follows the fields; navigate() would mount the page again
   effect(() => history.replaceState(history.state, '', href('/users', { q: q() || undefined, sort: sort() })));
   return html`
     <label for="q">Search</label>
@@ -251,6 +252,7 @@ writes `.md` copies, `llms.txt`, a feed.
 // app/pages/Todo.ts
 import { computed, defineComponent, definePage, html, linked, when } from 'thane';
 import { navigateBack } from 'thane/router';
+import { NotFound } from '../components/Shell.js';
 import { TodoList } from '../components/TodoList.js';
 import { shown } from '../stores/Todos.js';
 
@@ -264,7 +266,7 @@ export const TodoPage = definePage('/todos/:id', ({ route }) => {
   // linked: holds its function's value until written, and again when saved changes
   const title = linked(() => saved());
   return html`
-    ${when(todo(), (found) => html`<h1 class:done=${found.done}>${found.title}</h1>`, html`<p>Missing</p>`)}
+    ${when(todo(), (found) => html`<h1 class:done=${found.done}>${found.title}</h1>`, NotFound())}
     <input bind:value=${title} />
     <button @click=${navigateBack}>Back</button>
   `;
@@ -315,7 +317,7 @@ markActiveLinks(); // aria-current="page"
 mount(Shell, { routes, transition: viewTransition });
 ```
 
-The rest of the API:
+The rest:
 
 - `AsyncComputed<T>`: `todos(): T | undefined`, `loading(): boolean`, `error(): Error | undefined`, `reload(): void`,
   `load(): Promise<T>` (rejects with what failed), `optimistic(next: T | ((now: T) => T), { key })`, `dispose()`.
@@ -367,7 +369,7 @@ public/        copied to the site's root: public/favicon.svg is /favicon.svg
 
 - `thane dev` serves on port 4200 (`--port 3000`).
 - `thane build --prod` writes `dist/`, without `console.*` calls.
-- `thane serve --prod` builds and serves it, with `index.html` for an unknown path. As `npm start`: `THANE_API_URL=$API_URL thane serve --prod --port $PORT`.
+- `thane serve --prod` builds and serves it. As `npm start`: `THANE_API_URL=$API_URL thane serve --prod --port $PORT`.
 - `thane --help` lists the options, which `thane.config.json` takes too.
 
 **An app needs no server.** Put `dist/` on any static host, with `index.html` for a path without a file. `thane build --prod --prerender`
@@ -414,13 +416,14 @@ done at `Check passed.` What it refuses most:
 - THANE007 a `repeat()` row that is not one element: one root; filter the array to leave rows out.
 - THANE009 a repeated attribute, `<div />`, `<Badge />`, or markup the browser moves (a `<div>` in a `<p>`, `<textarea>${…}</textarea>`): `<div></div>`, `${Badge({ … })}`, `<textarea value=${…}>`.
 - THANE010 a `repeat()` row or options held elsewhere, or `({ title }) =>`: in the call, `(todo) =>`.
-- THANE014 a `when()` branch that is no template, or a template around a lone `when()`: `` when(c, html`…`) ``.
+- THANE014 a `when()` branch that is no template: `` when(c, html`…`) ``.
 - THANE015 `@keyDown`, an unknown modifier, or `.passive.prevent`: `@keydown`; the modifiers above.
 - THANE016 a `${…}` alone in a tag that is no `ref()`, or a ref in a row: `name=${…}`; `e.target`.
 - THANE017 `bind:text`, `bind:checked` on a radio, a bare `class:name`, or one beside `class=${…}`: `bind:value`; `checked=${size() === 's'} @change=${size('s')}`; `class:name=${…}`.
+- THANE019 a template around a lone component or `when()`: the call itself.
 - THANE400 `export default defineComponent(…)`: `export const Name = defineComponent(…)`.
 - THANE403 a template in a `let`, or as a value (`${panel()}`): `const`; `when()`, a component.
-- THANE404 `` c ? html`…` : html`…` ``, `` c && html`…` `` or `` items.map(() => html`…`) ``: `when(c, A, B)`, `when(c, A)`, `repeat(items, (item) => A)`.
+- THANE404 `` c ? html`…` : html`…` ``, `` c && html`…` `` or `` items.map(() => html`…`) ``: `when(c, A, B)`, `repeat(items, (item) => A)`.
 - THANE409 `export { Local as Name }`: export where declared.
 - THANE412 two `return`s in a setup: one, with `when()`.
 - THANE413 `import { html as h }`: thane's own names.
@@ -431,8 +434,8 @@ done at `Check passed.` What it refuses most:
 - THANE420 an async computed shown without its failure: a `failed` template, and `todos.error()` when it reloads.
 - THANE421 an action whose `error()` nothing reads, or a `catch` around its call: show `toggle.error()`; `if (await toggle(todo))`.
 - THANE422 `count(n + 1)` after an `await`, `n` read before it: `count(count() + 1)`.
-- THANE423 a signal written in `.then()` or after an `await` outside an `action()`: load in `computed(async …)`, save in `action()`.
-- THANE424 a `fetch()` in an async computed or a page's load without its `signal`: `fetch(url, { signal })`.
+- THANE423 a signal written in `.then()` or after an `await` outside `action()`: load in `computed(async …)`, save in `action()`.
+- THANE424 a `fetch()` in an async computed or `load` without its `signal`: `fetch(url, { signal })`.
 - THANE425 `todos.optimistic()` outside an action: in the function given to `action()`.
 - THANE427 `todos()` in another async computed: `await todos.load()`.
 - THANE428 a cleanup returned from an `effect()` or `onMount`: `onCleanup(fn)` in it.

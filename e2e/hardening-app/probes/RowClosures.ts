@@ -39,13 +39,9 @@ export const HardeningRowClosures = defineComponent(() => {
       })}
     </ul>
     <ul class="rc-branch-kid">
-      ${repeat(
-        rows(),
-        (r) => html`<li>${when(r.on, html`${HardeningCountingKid({ label: 'branch ' + r.label })}`)}</li>`,
-        {
-          key: 'id',
-        },
-      )}
+      ${repeat(rows(), (r) => html`<li>${when(r.on, HardeningCountingKid({ label: 'branch ' + r.label }))}</li>`, {
+        key: 'id',
+      })}
     </ul>
     <ul class="rc-inner-kid">
       ${repeat(

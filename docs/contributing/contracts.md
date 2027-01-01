@@ -86,7 +86,7 @@ components must be rebuilt with the matching version.
   elements, cleanups)` its binding function, which reaches its nodes in the copy (`ctx.root`, `elements` as for
   `__b`), calls `ctx.place()` to insert the copy, then binds. `__mf(anchor, fragment) → cleanup` mounts a copy
   before `anchor`, a comment that stays; the nodes are removed with the template around them. A template a parent
-  passes to a child as a prop (a slot) compiles to the same `{ t, b? }`, bound in the parent, and the child mounts it
+  passes to a child as a prop (a slot), or a component or a `when()` passed as one, compiles to the same `{ t, b? }`, bound in the parent, and the child mounts it
   with `__mf`, which takes `undefined` for a slot the parent left out.
 - `__rc(component, host, props) → { u, d }` mounts a child whose props are given
   again, one of a list row whose props read the row, or one whose props spread a value that reads a signal:

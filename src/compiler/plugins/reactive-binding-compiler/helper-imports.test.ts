@@ -60,7 +60,7 @@ describe('runtime helper imports follow the emitted code', () => {
 
   test("a child in a row's branch whose props read the row follows the row's signal", () => {
     const r = compile(
-      'return { template: html`<ul>${repeat(items(), (i) => html`<li>${when(show(), html`${Card({ label: i.n })}`)}</li>`)}</ul>` };',
+      'return { template: html`<ul>${repeat(items(), (i) => html`<li>${when(show(), Card({ label: i.n }))}</li>`)}</ul>` };',
     );
     expect(r.called).toContain(RUNTIME_HELPER.ROW_CHILD);
     expect(r.called).toContain(RUNTIME_HELPER.SIGNAL);

@@ -73,6 +73,57 @@ describe('the parent compiles a template it passes as a prop, in its own scope',
     expect(parent("${Card({ title: 'T', body: html`<p>static</p>` })}")).toContain('body: { t: __tpl_s0 } }');
   });
 
+  test('a component and a when() are passed themselves, as the template that holds them', () => {
+    const passed = (body: string) => parent(`\${Card({ title: 'T', body: ${body} })}`).replace(/slots-parent-\d+/g, '');
+    const named = (body: string) =>
+      parent("${Card({ title: 'T', body })}", `const body = html\`\${${body}}\`;`)
+        .replace(/slots-parent-\d+/g, '')
+        .replace('const body = ``;', '');
+    for (const body of ["Card({ title: n() > 1 ? 'a' : 'b' })", 'when(n() > 1, Card({}), html`<b>${n()}</b>`)']) {
+      expect(passed(body)).toBe(named(body));
+      // A type assertion around it leaves its blanks
+      expect(passed(`(${body}) as Fragment`).replace(/\s/g, '')).toBe(named(body).replace(/\s/g, ''));
+    }
+  });
+
+  test('a template around one of them and nothing else is THANE019', () => {
+    expect(() => parent("${Card({ title: 'T', body: html`${Card({ title: 'U' })}` })}")).toThrow(
+      "Write `Card({ title: 'U' })` there, without the template around it.",
+    );
+    expect(() => parent("${Card({ title: 'T', body: html`${when(n(), Spinner)}` })}")).toThrow(
+      'is a template around a `when()` and nothing else, where a `when()` is written itself.',
+    );
+    expect(() => parent("${Card({ title: 'T', body: html`<p>${Card({ title: 'U' })}</p>` })}")).not.toThrow();
+  });
+
+  test('a slot in a branch reads the value the branch function is given, and follows it', () => {
+    const given = parent(
+      '${when(n(), (value) => Card({ title: "T", body: html`<b @click=${() => n(value)}>${value}</b>` }))}',
+    );
+    expect(given).toContain("n.subscribe(v => { _b0.data = v ?? ''; }, true)");
+    expect(given).toContain("addEventListener('click', () => n(n()))");
+    expect(given).not.toMatch(/\bvalue\b/);
+    // At any depth, and not where a row has the same name
+    const deep = parent(
+      '${when(n(), (value) => Card({ title: "T", body: Card({ title: "U", body: html`<b>${value}</b>` }) }))}',
+    );
+    expect(deep).toContain("n.subscribe(v => { _b0.data = v ?? ''; }, true)");
+    const row = parent(
+      '${when(n(), (value) => html`<ul>${repeat(items(), (value) => Card({ title: "T", body: html`<b>${value.label}</b>` }))}</ul>`)}',
+    );
+    expect(row).toContain('value.label');
+    expect(row).not.toContain('n().label');
+  });
+
+  test('a row that is a component passes its slots compiled, and gives them again when the row changes', () => {
+    const rows = parent(
+      '<ul>${repeat(items(), (it) => Card({ title: it.label, body: html`<b>${it.id}</b>`, footer: Spinner }), { key: "id" })}</ul>',
+    );
+    expect(rows).toMatch(/__rc\(Card, _el, \{ title: it\.label, body: \{ t: __tpl_s0, b: /);
+    expect(rows).toContain('footer: Spinner');
+    expect(rows).not.toContain('html`');
+  });
+
   test("in a row, a slot reads the row's item, and the child gets it again when the row changes", () => {
     const rows = parent(
       '<ul>${repeat(items(), (it) => html`<li>${Card({ title: it.label, body: html`<b>${it.id}</b>` })}</li>`)}</ul>',

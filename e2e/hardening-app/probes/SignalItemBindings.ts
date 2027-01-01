@@ -28,7 +28,7 @@ export const HardeningSignalItemBindings = defineComponent(() => {
     <ul class="sig-placed">${repeat(placed(), (row, i) => html`<li class="sig-at" data-on=${row().on ? 'yes' : 'no'}>${i}: ${row().name}</li>`)}</ul>
     <ul class="sig-cards">${repeat(cards(), (row) => html`<li class="sig-card">${HardeningProbeCard({ label: row().name })}</li>`, { key: (row) => row().id })}</ul>
     <div class="sig-card-rows">${repeat(cards(), (row) => HardeningProbeCard({ label: 'row ' + row().name }), { key: (row) => row().id })}</div>
-    <ul class="sig-nested">${repeat(nested(), (row) => html`<li class="sig-nest"><span class="sig-nest-state">${when(row().on, html`<b>${row().name}</b><button class="sig-nest-flip" @click=${() => row({ ...row(), on: false })}></button>`, html`<i>off ${row().name}</i>`)}</span><span class="sig-nest-tags">${repeat(row().tags, (tag) => html`<em>${row().name}/${tag}</em>`)}</span><span class="sig-nest-card">${when(row().on, html`${HardeningProbeCard({ label: 'in ' + row().name })}`)}</span></li>`)}</ul>
+    <ul class="sig-nested">${repeat(nested(), (row) => html`<li class="sig-nest"><span class="sig-nest-state">${when(row().on, html`<b>${row().name}</b><button class="sig-nest-flip" @click=${() => row({ ...row(), on: false })}></button>`, html`<i>off ${row().name}</i>`)}</span><span class="sig-nest-tags">${repeat(row().tags, (tag) => html`<em>${row().name}/${tag}</em>`)}</span><span class="sig-nest-card">${when(row().on, HardeningProbeCard({ label: 'in ' + row().name }))}</span></li>`)}</ul>
     <ul class="sig-fns">${repeat(getters, (get) => html`<li class="sig-fn">${get()}</li>`)}</ul>
   </div>`;
 });

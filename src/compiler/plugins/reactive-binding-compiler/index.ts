@@ -28,6 +28,7 @@ import {
 import { TemplateError } from '../../errors.js';
 import { compileCssTemplate, declaresOwnCssTag, isCssTaggedTemplate } from '../minification/css-transform.js';
 import { checkBindingNames } from './binding-names.js';
+import { calledInCode } from './called-in-code.js';
 import { hostClass, placeChildHosts } from './child-hosts.js';
 import { childProps, throughRows } from './child-props.js';
 import { CLEANUPS, generateInitBindingsFunction, generateStaticTemplate, generateUpdatedImport } from './codegen.js';
@@ -39,7 +40,7 @@ import { createsOwned, deadProperties, hasHooks, returnOf, slotPropsOf } from '.
 import { compileStyles } from './stylesheets.js';
 import { processTemplate } from './template-processing.js';
 import { templateScopeOf, type ComponentScope, type TypesOfFile } from './template-scope.js';
-import { templateSource } from './template-source.js';
+import { templateText, withSlotCode, type GivenValue, type TemplateReader } from './template-source.js';
 import { anchorMark } from './template-utils.js';
 import type {
   ChildCall,
@@ -201,6 +202,7 @@ const transformComponent = (
     // Without the build's names (a test), the file's own components
     names: names ?? { components: new Map(components.map((c) => [c.name, c])), fragments: new Map() },
     mountCount: 0,
+    slots: [],
     moduleSignals: findSignalInitializers(sourceFile.statements),
     ids: { next: 0 },
     ownCssTag: declaresOwnCssTag(sourceFile),
@@ -226,6 +228,7 @@ const transformComponent = (
     ),
     ...compileEach(fragments, (fragment, index) => compileFragment(file, fragment, `__frag${index}`)),
   ];
+  if (errors.length === 0) errors.push(...calledInCode(file));
   if (errors.length > 0) throw TemplateError.together(errors);
 
   // Strip the css tags of the stylesheets that no component's `styles` took (see stylesheets.ts). The text is known to
@@ -332,6 +335,8 @@ interface TemplateUse {
   slotProps?: ReadonlySet<string>;
   /** The signals whose first value the template holds and needs no write of (see held-signals.ts) */
   held?: ReadonlySet<string>;
+  /** What the functions of the `when()`s around a slot are given, innermost first */
+  given?: readonly GivenValue[];
 }
 
 /** The binding function of a compiled template: takes the context, the template's elements and the list of its cleanups */
@@ -357,25 +362,26 @@ const fragmentValue = (name: string, compiled: CompiledTemplate): string =>
  *
  * A child that is a whole row gets its selector here, which names its element: the others have it from their call.
  */
-const placeMounts = (part: TemplatePart, mounts: readonly ChildMount[], { components }: TemplateNames) => {
+const placeMounts = (part: TemplatePart, mounts: readonly ChildMount[], file: FileCompilation) => {
   const templates = templatesOf(part);
   const byTemplate = new Map<string, ChildMount[]>();
   const helpers = new Set<string>();
-  const pass = (child: ChildCall, { of, rows }: PlacedTemplate, name: string, slots: readonly number[] = []): void => {
-    const passed = childProps(child.propsExpression, slots, rows, name);
+  const pass = (child: ChildCall, { of, rows }: PlacedTemplate, name: string): void => {
+    const passed = childProps(child.propsExpression, rows, name);
     if (passed) {
       child.propsExpression = passed.props;
       child.live = passed.live;
       child.remounts = passed.remounts;
       for (const helper of passed.helpers) helpers.add(helper);
     }
+    child.propsExpression = withSlotCode(child.propsExpression, file);
     child.follows = throughRows(child.propsExpression, rows, of).signals;
   };
   for (const mount of mounts) {
     // The last template that holds its placeholder is the innermost, and the first is the component's own
     const mark = anchorMark(mount.anchorId, '.');
     const holder = templates.findLast(({ of }, i) => i === 0 || of.template.includes(mark))!;
-    if (!mount.fragment) pass(mount, holder, `_lv${mount.index}`, mount.slots);
+    if (!mount.fragment) pass(mount, holder, `_lv${mount.index}`);
     const beside = byTemplate.get(holder.of.id);
     if (beside) beside.push(mount);
     else byTemplate.set(holder.of.id, [mount]);
@@ -383,7 +389,7 @@ const placeMounts = (part: TemplatePart, mounts: readonly ChildMount[], { compon
   for (const list of templates) {
     const row = isRow(list.of) ? list.of.componentRow : undefined;
     if (!row) continue;
-    row.selector = components.get(row.componentName)?.selector;
+    row.selector = file.names.components.get(row.componentName)?.selector;
     pass(row, list, `_lv_${list.of.id}`);
   }
   return { byTemplate, helpers };
@@ -396,7 +402,7 @@ const placeMounts = (part: TemplatePart, mounts: readonly ChildMount[], { compon
  */
 const compileTemplate = (
   file: FileCompilation,
-  node: ts.TaggedTemplateExpression,
+  node: ts.Expression,
   values: FirstValues,
   name: string,
   use: TemplateUse = {},
@@ -421,22 +427,22 @@ const compileTemplate = (
 
 const compileTemplateOf = (
   file: FileCompilation,
-  node: ts.TaggedTemplateExpression,
+  node: ts.Expression,
   values: FirstValues,
   name: string,
-  { fragment = false, slotProps = new Set(), held }: TemplateUse,
+  { fragment = false, slotProps = new Set(), held, given = [] }: TemplateUse,
 ): CompiledTemplate => {
   const { emit } = file;
-  // The templates passed to children as props, each compiled here, in this scope, into the value the child mounts
+  // What is passed to children as slots, each compiled here, in this scope, into the value the child mounts
   const slots: CompiledTemplate[] = [];
-  const compileSlot = (template: ts.TaggedTemplateExpression): string => {
+  const compileSlot: TemplateReader['compileSlot'] = (written, around) => {
     const slotName = `${name}_s${slots.length}`;
-    const slot = compileTemplate(file, template, values, slotName, { fragment: true, slotProps });
+    const slot = compileTemplate(file, written, values, slotName, { fragment: true, slotProps, given: around });
     slots.push(slot);
     return fragmentValue(slotName, slot);
   };
   const children: ChildMount[] = [];
-  const text = templateSource(node, { file, mounts: children, slotProps, compileSlot });
+  const text = templateText(node, { file, mounts: children, slotProps, compileSlot, given });
   // A fragment or a slot stands in a template of its own file, or of another: its first element says in what
   const foreign = fragment ? foreignByName(text) : undefined;
   const part = processTemplate(text, values, file.ids, foreign && foreignElement(foreign));
@@ -447,7 +453,7 @@ const compileTemplateOf = (
     if (ref) throw refInRow(ref.handlerExpression);
   }
 
-  const mounts = placeMounts(part, children, file.names);
+  const mounts = placeMounts(part, children, file);
   const childHosts = placeChildHosts(children, part, emit, foreign);
   const generated = generateInitBindingsFunction({
     part,

@@ -2498,6 +2498,44 @@ test.describe('slots', () => {
   });
 });
 
+test.describe('a component that is a whole branch, row or slot', () => {
+  test('shows, follows what it reads, and changes with it', async ({ page }) => {
+    const probe = await mountProbe(page, 'soleCalls');
+    const shown = async () => ({
+      branch: await page.locator('.sole-branch .chip').allTextContents(),
+      slot: await page.locator('.sole-slot .frame .chip').allTextContents(),
+      when: await page.locator('.sole-when .frame .chip').allTextContents(),
+      given: await page.locator('.sole-given .frame b').allTextContents(),
+      rows: await page.locator('.sole-rows .frame i').allTextContents(),
+    });
+    const first = { branch: ['ada'], slot: ['ada'], when: ['open'], given: ['ada'], rows: ['one', 'two'] };
+    expect(await shown()).toEqual(first);
+
+    // The slot in the branch reads the value as it is now, in its text and in its handler
+    await setProbe(page, 'soleCalls', 'user', { name: 'grace' });
+    await page.locator('.sole-given b').click();
+    const grace = { ...first, branch: ['grace!'], slot: ['grace!'], given: ['grace!'] };
+    expect(await shown()).toEqual(grace);
+
+    await setProbe(page, 'soleCalls', 'open', false);
+    await setProbe(page, 'soleCalls', 'rows', [
+      { id: 2, name: 'second' },
+      { id: 3, name: 'three' },
+    ]);
+    expect(await shown()).toEqual({ ...grace, when: ['closed'], rows: ['second', 'three'] });
+
+    await setProbe(page, 'soleCalls', 'user', null);
+    expect(await shown()).toEqual({
+      branch: ['nobody'],
+      slot: ['nobody'],
+      when: ['closed'],
+      given: [],
+      rows: ['second', 'three'],
+    });
+    expect(probe.pageErrors).toEqual([]);
+  });
+});
+
 test.describe('bind: and class:', () => {
   test('a field shows its signal, and what is typed, ticked or chosen writes it', async ({ page }) => {
     const probe = await mountProbe(page, 'bindAndClass');

@@ -29,5 +29,5 @@ export const HardeningLinkedField = defineComponent(() => {
   const open = signal(true);
   const subscribers = () => (user as unknown as { _s: unknown[] })._s.filter((s) => s !== null).length;
   expose('linkedField', { open, user, subscribers });
-  return html`<div>${when(open(), html`${HardeningLinkedForm()}`)}</div>`;
+  return html`<div>${when(open(), HardeningLinkedForm())}</div>`;
 });

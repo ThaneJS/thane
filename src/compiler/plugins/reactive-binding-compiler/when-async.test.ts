@@ -124,10 +124,10 @@ describe('when() for an async computed', () => {
       compile(
         '<div>${when(user, (u) => html`${when(u.id > 1, html`<b>${u.name}</b>`, html`<i>first</i>`)}`, { failed: html`<u>no</u>` })}</div>',
       ),
-    ).toThrow('is a template that holds one `when()` and nothing else');
+    ).toThrow('is a template around a `when()` and nothing else');
     expect(() =>
       compile('<div>${when(user, html`<b>ok</b>`, { failed: html`${when(user.error(), html`<u>no</u>`)}` })}</div>'),
-    ).toThrow('is a template that holds one `when()` and nothing else');
+    ).toThrow('is a template around a `when()` and nothing else');
     expect(written).toContain('user().id > 1');
     expect(written).toContain('= user().name)');
   });
@@ -144,7 +144,7 @@ describe('when() for an async computed', () => {
   });
 
   test('a child in ready is given the value where it was given the parameter', () => {
-    const out = compile('<div>${when(user, (u) => html`${Badge({ of: u })}`)}</div>');
+    const out = compile('<div>${when(user, (u) => Badge({ of: u }))}</div>');
     expect(out).toContain('Badge.__f(');
     expect(out).toMatch(/\bof\b[^,}]*user\(\)/);
     expect(out).not.toMatch(/\bof: u\b/);
@@ -371,7 +371,7 @@ describe('as a branch of a condition', () => {
     const states = 'when(user, (u) => html`<h1>${u.name}</h1>`, { failed: html`<p>Failed</p>` })';
     const written = compile(`<div>\${when(user.loading(), html\`<p>Loading</p>\`, ${states})}</div>`);
     expect(() => compile(`<div>\${when(user.loading(), html\`<p>Loading</p>\`, html\`\${${states}}\`)}</div>`)).toThrow(
-      'is a template that holds one `when()` and nothing else',
+      'is a template around a `when()` and nothing else',
     );
     // Loading on every run, and then the value or the failure: nothing of it was on screen through the run, so
     // a reload that fails has nothing to leave there

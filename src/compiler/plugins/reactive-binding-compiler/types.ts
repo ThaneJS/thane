@@ -51,8 +51,6 @@ export interface ChildMount extends ChildCall {
   fragment?: true;
   /** A fragment that may be another one later: it is asked for again when a signal it reads has changed */
   tracked?: boolean;
-  /** Where in its props object the templates compiled for it to mount are (slots): the properties' indices */
-  slots?: number[];
 }
 
 /** A prop that is followed as it runs: the signal the parent keeps its value in, and the expression that gives it */
@@ -120,6 +118,8 @@ export interface FileCompilation {
   names: TemplateNames;
   /** The children and imported fragments found so far, which number the next one's variables */
   mountCount: number;
+  /** The code of each slot compiled so far, which a name stands for in a child's props (see withSlots) */
+  slots: string[];
   /** Signals declared outside every component, with their initial values */
   moduleSignals: FirstValues;
   /** Ids are names inside the file: its components share one count */

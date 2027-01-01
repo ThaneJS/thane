@@ -56,6 +56,8 @@ import { WRONG_TEXTS, WRONG_TEXTS_APP } from './wrong-texts.js';
 const MAX = 160;
 
 /** Expressions far longer than a sentence: a diagnostic that quotes one cuts it short */
+/** The child component that the templates show */
+const CHILDREN = new Map([['Card', { selector: 'ui-card' }]]);
 const LONG_CALL = `pick(${"'one more argument', ".repeat(14)}'the last')`;
 const LONG_TEXT = `'${'a long text '.repeat(25)}'`;
 
@@ -518,6 +520,7 @@ const TEMPLATE: readonly (readonly [code: ErrorCode, template: string, setup?: s
   ],
   [ErrorCode.REPEAT_EMPTY_TEMPLATE_SHAPE, list(`{ empty: html\`<li>\${${LONG_CALL}}</li>\` }`)],
   [ErrorCode.REPEAT_EMPTY_TEMPLATE_SHAPE, list(`{ empty: html\`<li>no</li><li>${'items '.repeat(40)}</li>\` }`)],
+  [ErrorCode.REPEAT_EMPTY_TEMPLATE_SHAPE, list(`{ empty: html\`<li>\${Card({ title: ${LONG_TEXT} })}</li>\` }`)],
   [ErrorCode.BINDING_NAME_COLLISION, '<p>${_subs()}</p>', 'const _subs = signal(1);'],
   [
     ErrorCode.BINDING_NAME_COLLISION,
@@ -528,7 +531,12 @@ const TEMPLATE: readonly (readonly [code: ErrorCode, template: string, setup?: s
   [ErrorCode.WHEN_ARGUMENTS, `<div>\${when(open(), html\`a\`, html\`b\`, html\`c\`, ${LONG_CALL})}</div>`],
   [ErrorCode.WHEN_ARGUMENTS, `<div>\${when(open(), ${LONG_TEXT})}</div>`],
   [ErrorCode.WHEN_ARGUMENTS, '<div>${when(open(), html`a`, "b")}</div>'],
-  [ErrorCode.WHEN_ARGUMENTS, `<div>\${when(open(), html\`a\`, html\`\${when(${LONG_CALL}, html\`b\`)}\`)}</div>`],
+  // A template around one component or one when(), and nothing else
+  [ErrorCode.NEEDLESS_TEMPLATE, `<div>\${when(open(), html\`a\`, html\`\${when(${LONG_CALL}, html\`b\`)}\`)}</div>`],
+  [ErrorCode.NEEDLESS_TEMPLATE, `<div>\${when(open(), html\`\${Card({ title: ${LONG_TEXT} })}\`)}</div>`],
+  // A component, a when() and a list called in code
+  [ErrorCode.REQUIRE_CONST_TAGGED_TEMPLATES, '<p>a</p>', `const card = Card({ title: ${LONG_TEXT} });`],
+  [ErrorCode.REQUIRE_CONST_TAGGED_TEMPLATES, `\${Card({ body: repeat(${LONG_CALL}, ${ROW}) })}`],
   [ErrorCode.WHEN_ARGUMENTS, `<div>\${when(${LONG_CALL}, (a, b) => html\`<p>\${a}</p>\`)}</div>`],
   [ErrorCode.WHEN_ARGUMENTS, '<div>${when(open(), (value) => { return html`<p>${value}</p>`; })}</div>'],
   [ErrorCode.WHEN_ARGUMENTS, `<div>\${when(${LONG_CALL}, () => html\`<p>a</p>\`)}</div>`],
@@ -569,7 +577,7 @@ const TEMPLATE: readonly (readonly [code: ErrorCode, template: string, setup?: s
     `<ul>\${repeat(items(), (item) => ${'row'.repeat(20)}(item))}</ul>`,
     `const ${'row'.repeat(20)} = (item) => A;`,
   ],
-  [ErrorCode.WHEN_ARGUMENTS, `<div>\${when(open(), (on) => Card({ on, title: ${LONG_TEXT} }))}</div>`],
+  [ErrorCode.WHEN_ARGUMENTS, `<div>\${when(open(), (on) => titleOf({ on, title: ${LONG_TEXT} }))}</div>`],
   [ErrorCode.MAYBE_MISSING_SIGNAL, '<p>${found?.().title}</p>'],
   [ErrorCode.MAYBE_MISSING_SIGNAL, '<p>${found && found().title}</p>'],
   [ErrorCode.TEMPLATE_STRUCTURE, `<textarea>\${${LONG_CALL}}</textarea>`],
@@ -735,7 +743,7 @@ const compile = (source: string, types?: CalleeKinds): Promise<Diagnostic[]> =>
   quietly(() => {
     const file = join(process.cwd(), 'src', 'pages', `Shape${compiled++}.ts`);
     try {
-      transformDefineComponentSource(source, file, { components: new Map(), fragments: new Map() }, { types });
+      transformDefineComponentSource(source, file, { components: CHILDREN, fragments: new Map() }, { types });
       return [];
     } catch (error) {
       if (!(error instanceof TemplateError)) throw error;
@@ -1056,6 +1064,7 @@ describe('every diagnostic', () => {
         ErrorCode.REPEAT_ARGUMENTS,
         ErrorCode.REPEAT_EMPTY_TEMPLATE_SHAPE,
         ErrorCode.WHEN_ARGUMENTS,
+        ErrorCode.NEEDLESS_TEMPLATE,
         ErrorCode.TAG_VALUE,
         ErrorCode.DIRECTIVE_ATTRIBUTE,
         ErrorCode.CONTENT_FIELDS,

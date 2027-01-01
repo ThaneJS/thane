@@ -88,6 +88,18 @@ describe('JavaScript control flow of templates is THANE404, with the directive t
   test('fragments and child calls are branches, as they are written', () => {
     writes('ready() ? Card({ n: 1 }) : spinner', TERNARY, 'when(ready(), Card({ n: 1 }), spinner)');
     writes('open() && Card({ n: 1 })', AND, 'when(open(), Card({ n: 1 }))');
+    // A template around one component or one conditional would be the next error (THANE019)
+    writes('open() && html`${Card({ n: 1 })}`', AND, 'when(open(), Card({ n: 1 }))');
+    writes(
+      'open() ? html` ${Card({ n: 1 })} ` : html`${when(ready(), html`<b>A</b>`)}`',
+      TERNARY,
+      'when(open(), Card({ n: 1 }), when(ready(), html`<b>A</b>`))',
+    );
+    writes(
+      'open() ? html`${ready() ? html`<b>A</b>` : html`<i>B</i>`}` : null',
+      TERNARY,
+      'when(open(), when(ready(), html`<b>A</b>`, html`<i>B</i>`))',
+    );
   });
 
   test('text beside a template is the template that shows it', () => {
@@ -258,6 +270,76 @@ describe("when()'s narrowing form", () => {
   });
 });
 
+describe('a component that is a whole branch is written itself', () => {
+  // What it means is the fragment that holds it, given by its name
+  test('as either branch of a when()', () => {
+    same('<div>${when(open(), Card({ n: n() }))}</div>', '<div>${when(open(), inner)}</div>', {
+      inner: '${Card({ n: n() })}',
+    });
+    same(
+      '<div>${when(open(), html`<b>A</b>`, Card({ n: 1 }))}</div>',
+      '<div>${when(open(), html`<b>A</b>`, inner)}</div>',
+      {
+        inner: '${Card({ n: 1 })}',
+      },
+    );
+  });
+
+  test('as the body of a branch function, where its props read the value the function is given', () =>
+    same(
+      '<div>${when(user(), (u) => Card({ n: u.id, u }), Card({ n: 0 }))}</div>',
+      '<div>${when(user(), inner, none)}</div>',
+      {
+        inner: '${Card({ n: user().id, u: user() })}',
+        none: '${Card({ n: 0 })}',
+      },
+    ));
+
+  test('a template around it and nothing else is THANE019, at each of them, and its fix is the call', () => {
+    const wrapped = 'html`${Card({ n: 1 })}`';
+    for (const template of [
+      `<div>\${when(open(), ${wrapped})}</div>`,
+      `<div>\${when(open(), html\`<b>A</b>\`, ${wrapped})}</div>`,
+      `<div>\${when(user(), (u) => ${wrapped})}</div>`,
+      `<ul>\${repeat(users(), (u) => ${wrapped})}</ul>`,
+    ]) {
+      const error = refused(template);
+      expect(error.code).toBe(ErrorCode.NEEDLESS_TEMPLATE);
+      expect(error.problem).toBe(
+        `\`${wrapped}\` is a template around a component and nothing else, where a component is written itself.`,
+      );
+      expect(error.fix).toBe('Write `Card({ n: 1 })` there, without the template around it.');
+    }
+    const both = refused(`<div>\${when(open(), ${wrapped}, html\`\n  \${Card({ n: 2 })}\n\`)}</div>`);
+    expect(both.all().map(({ code, fix }) => [code, fix.slice(0, 22)])).toEqual([
+      [ErrorCode.NEEDLESS_TEMPLATE, 'Write `Card({ n: 1 })`'],
+      [ErrorCode.NEEDLESS_TEMPLATE, 'Write `Card({ n: 2 })`'],
+    ]);
+  });
+
+  test('a template with anything beside it is a template, and so is a fragment by name', () => {
+    for (const template of [
+      '<div>${when(open(), html`<p>${Card({ n: 1 })}</p>`)}</div>',
+      '<div>${when(open(), html`A ${Card({ n: 1 })}`)}</div>',
+      '<div>${when(open(), html`${Card({ n: 1 })}${Card({ n: 2 })}`)}</div>',
+      '<ul>${repeat(users(), (u) => html`<li>${Card({ n: u.id })}</li>`)}</ul>',
+      '<div>${html`${Card({ n: 1 })}`}</div>',
+      '${Card({ n: 1 })}',
+    ]) {
+      expect(() => compile(template)).not.toThrow();
+    }
+    expect(() => compile('<div>${when(open(), inner)}</div>', { inner: '${Card({ n: 1 })}' })).not.toThrow();
+  });
+
+  test('a row that has the name of the value reads the row', () => {
+    const out = compile(
+      '<div>${when(user(), (u) => html`<ul>${repeat(users(), (u) => html`<li>${Card({ n: u.id })}</li>`)}</ul>`)}</div>',
+    );
+    expect(out).toContain('{ n: u.id }');
+    expect(out).not.toContain('user().id');
+  });
+});
+
 describe('a when() written as a branch of a when()', () => {
   // What a when() as a branch means is the fragment that holds it, given by its name
   test('is the template that holds it: `when(a, A, when(b, B, C))` shows A, or else B, or else C', () =>
@@ -305,10 +387,10 @@ describe('a when() written as a branch of a when()', () => {
       },
     ));
 
-  describe('a template that holds one when() and nothing else, where a when() takes a template, is THANE014', () => {
-    const FIX = 'Write the `when()` itself there, without the template around it: `when(a(), A, when(b(), B, C))`.';
+  describe('a template around a when() and nothing else, where a when() takes a template, is THANE019', () => {
+    const FIX = 'Write `when(ready(), html`<i>B</i>`, html`<u>C</u>`)` there, without the template around it.';
     const problem = (written: string): string =>
-      `\`${snippet(written)}\` is a template that holds one \`when()\` and nothing else, where a \`when()\` takes a template.`;
+      `\`${snippet(written, 56)}\` is a template around a \`when()\` and nothing else, where a \`when()\` is written itself.`;
 
     test('as a branch', () => {
       const inner = 'html`${when(ready(), html`<i>B</i>`, html`<u>C</u>`)}`';
@@ -318,7 +400,7 @@ describe('a when() written as a branch of a when()', () => {
         `<div>\${when(open(), ${inner})}</div>`,
       ]) {
         const error = refused(template);
-        expect(error.code).toBe(ErrorCode.WHEN_ARGUMENTS);
+        expect(error.code).toBe(ErrorCode.NEEDLESS_TEMPLATE);
         expect(error.problem).toBe(problem(inner));
         expect(error.fix).toBe(FIX);
       }
@@ -327,7 +409,7 @@ describe('a when() written as a branch of a when()', () => {
     test('as the body of a branch function, and with space around the when()', () => {
       const body = 'html` ${when(u.tags.length, html`<b>${u.name}</b>`)} `';
       const error = refused(`<div>\${when(user(), (u) => ${body})}</div>`);
-      expect(error.code).toBe(ErrorCode.WHEN_ARGUMENTS);
+      expect(error.code).toBe(ErrorCode.NEEDLESS_TEMPLATE);
       expect(error.problem).toBe(problem(body));
     });
 
@@ -357,10 +439,13 @@ describe('a when() written as a branch of a when()', () => {
     );
   });
 
-  test('and when all it gives is a `when()`, its fix is that `when()` as the branch', () => {
-    // The template itself would be the next error: a template that holds one when() and nothing else
+  test('and when all it gives is a `when()` or a component, its fix is that call as the branch', () => {
+    // The template itself would be the next error: one around a call and nothing else (THANE019)
     const fix =
-      'Write the `when()` itself as the branch, with no function and no template around it: `when(a(), when(b(), B, C))`.';
+      'Write `when(ready(), html`<b>A</b>`)` itself as the branch, with no function and no template around it.';
+    const card = 'Write `Card({ n: 1 })` itself as the branch, with no function and no template around it.';
+    expect(refused('<div>${when(open(), () => html`${Card({ n: 1 })}`)}</div>').fix).toBe(card);
+    expect(refused('<div>${when(open(), () => Card({ n: 1 }))}</div>').fix).toBe(card);
     expect(refused('<div>${when(open(), () => html`${when(ready(), html`<b>A</b>`)}`)}</div>').fix).toBe(fix);
     expect(refused('<div>${when(open(), () => html`\n  ${when(ready(), html`<b>A</b>`)}\n`)}</div>').fix).toBe(fix);
     expect(refused('<div>${when(open(), () => when(ready(), html`<b>A</b>`))}</div>').fix).toBe(fix);

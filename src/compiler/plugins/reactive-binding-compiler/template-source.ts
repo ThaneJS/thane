@@ -4,10 +4,12 @@
  * A `${name}` of an html`` const of the component or the module, and an html template written as a whole `${}`, are
  * written out in their place, at any depth, and so is a fragment named where a directive takes a template
  * (`when(open(), details, summary)`). A child component call and an imported fragment get their placeholder
- * (placeholderOf). when()'s narrowing form becomes the branch it means, its form for an async computed the
- * conditionals it means (asyncStates), and `bind:value` the property and the listener it means. JavaScript's control
- * flow of templates in content, a ternary of templates, `cond && html`…`` and `items.map((item) => html`…`)`, is a
- * build error that prints the directive to write (THANE404, see control-flow.ts).
+ * (placeholderOf). One component, or one `when()`, that is a whole branch, row or slot is written itself, and a
+ * template around it and nothing else is a build error (THANE019). when()'s narrowing form becomes the branch it
+ * means, its form for an async computed the conditionals it means (asyncStates), and `bind:value` the property and
+ * the listener it means. JavaScript's control flow of templates in content, a ternary of templates, `cond && html`…``
+ * and `items.map((item) => html`…`)`, is a build error that prints the directive to write (THANE404, see
+ * control-flow.ts).
  *
  * The text is taken as it is written (raw), like every directive's template that the parser cuts from it: the escape
  * sequences stay in place until the template is emitted.
@@ -25,6 +27,7 @@ import {
   type SourceEdit,
 } from '../../utils/index.js';
 import {
+  bare,
   isWrittenFunction,
   propertyName,
   rawText,
@@ -32,15 +35,30 @@ import {
   unwrapParens,
   type WrittenFunction,
 } from '../../utils/ast-utils.js';
-import { declarationOf, valueOf } from '../../utils/scope.js';
+import { declarationOf, declaredIn, valueOf } from '../../utils/scope.js';
 import { BIND_ATTRIBUTE, MarkupReader, boundWrite, withoutComments } from '../../utils/template-markup.js';
 import { ErrorCode, TemplateError, snippet } from '../../errors.js';
 import { ASYNC_KEPT, ASYNC_LOADED } from '../../../contracts/index.js';
-import { asyncWhen, controlFlowError, narrowing, substituteInTemplate, type BranchKinds } from './control-flow.js';
+import {
+  asyncWhen,
+  controlFlowError,
+  narrowing,
+  soleCall,
+  standsAlone,
+  substituteInTemplate,
+  type BranchKinds,
+} from './control-flow.js';
 import { ROW_OF_DIRECTIVE_FIX } from './repeat-analysis.js';
 import { templateIn, templateOf } from './setup.js';
 import { anchorMark, nextId } from './template-utils.js';
 import type { ChildMount, FileCompilation } from './types.js';
+
+/** What the function of a `when()` is given: its parameter's name, and the text that reads the value again */
+export interface GivenValue {
+  fn: WrittenFunction;
+  name: string;
+  value: string;
+}
 
 /** What a template is read with, and what is found in it */
 export interface TemplateReader {
@@ -52,11 +70,37 @@ export interface TemplateReader {
   mounts: ChildMount[];
   /** The component's props typed Fragment, which its template can mount (`${props.body}`) */
   slotProps: ReadonlySet<string>;
-  /** Compiles a template passed to a child as a prop into the value the child mounts (`{ t, b }`) */
-  compileSlot: (template: ts.TaggedTemplateExpression) => string;
+  /** Compiles what is passed to a child as a slot into the value the child mounts (`{ t, b }`) */
+  compileSlot: (slot: ts.Expression, given: readonly GivenValue[]) => string;
+  /** What the functions of the `when()`s around it are given, innermost first */
+  given?: readonly GivenValue[];
   /** The names of the fragments being written out: one that uses itself is left as it is written */
   path?: ReadonlySet<string>;
 }
+
+/** Whether a call is a child component call */
+const isComponentIn =
+  ({ file }: TemplateReader): BranchKinds['isComponent'] =>
+  ({ expression }) =>
+    ts.isIdentifier(expression) && file.names.components.has(expression.text);
+
+/**
+ * The text of a whole template, or of what stands for one in a slot (a child component or a `when()`), which reads
+ * the values given around it
+ */
+export const templateText = (node: ts.Expression, reader: TemplateReader): string =>
+  (reader.given ?? []).reduce(
+    (text, { name, value }) => substituteInTemplate(text, name, value),
+    markupOf(node, reader)!,
+  );
+
+/** The values given around `node` that it can read: not one whose name is declared again between the two */
+const givenAt = (node: ts.Node, { given = [] }: TemplateReader): readonly GivenValue[] =>
+  given.filter(({ fn, name }) => {
+    let scope: ts.Node | undefined = node.parent;
+    while (scope && scope !== fn && !declaredIn(scope).has(name)) scope = scope.parent;
+    return scope === fn;
+  });
 
 /**
  * The placeholder of a child component call (`Card({ … })`, to a component the file can call) or of an imported
@@ -75,9 +119,11 @@ const placeholderOf = (node: ts.Expression, reader: TemplateReader): string | nu
     const component = file.names.components.get(componentName);
     if (!component) return null;
     const [props] = node.arguments;
-    const slots: number[] = [];
-    const propsExpression = props ? withSlots(props, reader, slots) : '{}';
-    return add({ componentName, selector: component.selector, propsExpression, slots });
+    const propsExpression = givenAt(node, reader).reduce(
+      (text, { name, value }) => replaceReferences(text, name, value),
+      props ? withSlots(props, reader) : '{}',
+    );
+    return add({ componentName, selector: component.selector, propsExpression });
   }
   const fragment = ts.isIdentifier(node) ? file.names.fragments.get(node.text) : undefined;
   // A prop of the component typed Fragment is one too: the template the parent passed, mounted here. And so is the text
@@ -119,23 +165,62 @@ const articleBodyOf = (node: ts.Expression, { file }: TemplateReader): { tracked
   return ts.isIdentifier(root) && root.text !== 'props' ? {} : { tracked: true };
 };
 
+/** What stands for a compiled slot in the text of a child's props, which is still rewritten: its place in the file's */
+const SLOT = '__slot_';
+
+/** A child's props with the code of each compiled slot in the place of its name */
+export const withSlotCode = (props: string, { slots }: FileCompilation): string =>
+  slots.length === 0
+    ? props
+    : props.replace(new RegExp(`\\b${SLOT}(\\d+)\\b`, 'g'), (_, index) => slots[Number(index)]!);
+
 /**
- * A child call's props as the parent's code passes them: each html template that is a prop's value (written there, or
- * a const that is named), compiled into the value the child mounts, in the parent's scope. `slots` is given the places
- * of those props among the object's properties.
+ * What a prop passes for the child to mount, a slot: an html template (written there, or a const that is named), a
+ * child component or a `when()`. Undefined for a prop that is a value.
  */
-const withSlots = (props: ts.Expression, { compileSlot }: TemplateReader, slots: number[]): string => {
+const slotOf = (property: ts.ObjectLiteralElementLike, reader: TemplateReader): ts.Expression | undefined => {
+  const value = ts.isPropertyAssignment(property) ? bare(property.initializer) : undefined;
+  if (value) refuseSoleCall(value, reader);
+  return templateIn(property) ?? (standsAlone(value, isComponentIn(reader)) ? value : undefined);
+};
+
+/**
+ * A child call's props as the parent's code passes them, with a name in the place of each slot. A slot is compiled
+ * into the value the child mounts, in the parent's scope: its code is put there once the props are as they are passed
+ * (withSlotCode), so that what rewrites their text leaves it alone.
+ */
+const withSlots = (props: ts.Expression, reader: TemplateReader): string => {
+  const { slots } = reader.file;
   const edits: SourceEdit[] = [];
-  for (const [index, property] of ts.isObjectLiteralExpression(props) ? props.properties.entries() : []) {
-    const template = templateIn(property);
-    if (!template) continue;
-    slots.push(index);
+  for (const property of ts.isObjectLiteralExpression(props) ? props.properties : []) {
+    const slot = slotOf(property, reader);
+    if (!slot) continue;
     const [value, name] = ts.isPropertyAssignment(property)
       ? [property.initializer, '']
       : [property, `${propertyName(property)}: `];
-    edits.push(within(props, value, name + compileSlot(template)));
+    const code = reader.compileSlot(slot, givenAt(props, reader));
+    edits.push(within(props, value, `${name}${SLOT}${slots.push(code) - 1}`));
   }
   return applyEdits(props.getText(), edits);
+};
+
+/**
+ * THANE019 for an html template around one child component or one `when()` and nothing else, where a template goes: a
+ * branch, a row, a slot. What it holds is written there itself, which is the one way to write it. A fragment is given
+ * by its name, and a component's own template is always a template: both are left alone.
+ */
+const refuseSoleCall = (node: ts.Expression, reader: TemplateReader): void => {
+  const call = soleCall(node, isComponentIn(reader));
+  if (!call) return;
+  const what = isFunctionCall(call, FN.WHEN) ? 'a `when()`' : 'a component';
+  const error = new TemplateError(
+    ErrorCode.NEEDLESS_TEMPLATE,
+    `\`${snippet(node.getText(), 56)}\` is a template around ${what} and nothing else, where ${what} is written itself.`,
+    `Write \`${snippet(call.getText(), 90)}\` there, without the template around it.`,
+  ).at(node.getStart());
+  const { errors } = reader.file;
+  // A fragment that is used twice is read twice
+  if (!errors.some(({ code, position }) => code === error.code && position === error.position)) errors.push(error);
 };
 
 /** The edit of the text of `node` that writes `replacement` in the place of a node in it */
@@ -185,18 +270,22 @@ const isFunctionOfFile = (name: ts.Identifier): boolean => {
 };
 
 /**
- * THANE007 for a row of a `repeat()` that is a call of something other than a component: a `when()`, another
- * `repeat()`, or a function of the file that gives a template. The list calls it as a component, which it is not.
+ * The component call that a row of a `repeat()` is, `(item) => Card({ item })`, or undefined. THANE019 for a template
+ * around one, and THANE007 for a call of something other than a component: a `when()`, another `repeat()`, or a
+ * function of the file that gives a template. The list calls it as a component, which it is not.
  */
-const refuseCalledRow = (call: ts.CallExpression, { file }: TemplateReader): void => {
+const componentRowOf = (call: ts.CallExpression, reader: TemplateReader): ts.CallExpression | undefined => {
+  const { file } = reader;
   const row = call.arguments[1];
-  if (!row || !ts.isArrowFunction(row) || ts.isBlock(row.body)) return;
+  if (!row || !ts.isArrowFunction(row) || ts.isBlock(row.body)) return undefined;
   const body = unwrapParens(row.body);
-  if (!ts.isCallExpression(body) || !ts.isIdentifier(body.expression)) return;
+  // A `when()` is no row, and neither is a template around one (THANE007)
+  if (soleCall(body, () => false) === undefined) refuseSoleCall(body, reader);
+  if (!ts.isCallExpression(body) || !ts.isIdentifier(body.expression)) return undefined;
   const name = body.expression.text;
-  if (file.names.components.has(name)) return;
+  if (file.names.components.has(name)) return body;
   const directive = name === FN.WHEN || name === FN.REPEAT;
-  if (!directive && !isFunctionOfFile(body.expression)) return;
+  if (!directive && !isFunctionOfFile(body.expression)) return body;
   file.errors.push(
     new TemplateError(
       ErrorCode.REPEAT_ROW_ROOT,
@@ -208,15 +297,16 @@ const refuseCalledRow = (call: ts.CallExpression, { file }: TemplateReader): voi
         : `Write the template there, or make \`${snippet(name, 24)}\` a component: \`const ${snippet(name[0]!.toUpperCase() + name.slice(1), 24)} = defineComponent(…)\`.`,
     ).at(body.getStart()),
   );
+  return undefined;
 };
 
 /** The text of an html template */
-export const templateSource = ({ template }: ts.TaggedTemplateExpression, reader: TemplateReader): string => {
+const templateSource = ({ template }: ts.TaggedTemplateExpression, reader: TemplateReader): string => {
   if (!ts.isTemplateExpression(template)) return withoutComments(rawText(template));
-  const { components, fragments } = reader.file.names;
+  const { fragments } = reader.file.names;
   const kinds: BranchKinds = {
     isFragment: (name) => fragmentOf(name, reader) !== undefined || fragments.has(name.text),
-    isComponent: (call) => ts.isIdentifier(call.expression) && components.has(call.expression.text),
+    isComponent: isComponentIn(reader),
     isSlot: (node) => isSlotRead(node, reader),
   };
   const markup = new MarkupReader();
@@ -274,34 +364,16 @@ const markupOf = (node: ts.Expression, reader: TemplateReader): string | null =>
     : placeholderOf(node, reader);
 };
 
-/**
- * The same of what a `when()` takes. Throws THANE014 for a template that holds one `when()` and nothing else:
- * `when(a, A, html`${when(b, B, C)}`)`. The `when()` itself goes there, `when(a, A, when(b, B, C))`, which is the one
- * way to write a chain. A fragment that holds a `when()` is given by its name, and is left alone.
- */
+/** The same of what a `when()` takes, where one component and one `when()` are written themselves (THANE019) */
 const branchOf = (node: ts.Expression, reader: TemplateReader): string | null => {
-  if (isHtmlTemplate(node) && ts.isTemplateExpression(node.template)) {
-    const { head, templateSpans } = node.template;
-    const [span, ...others] = templateSpans;
-    if (
-      others.length === 0 &&
-      isFunctionCall(span!.expression, FN.WHEN) &&
-      (head.text + span!.literal.text).trim() === ''
-    ) {
-      throw new TemplateError(
-        ErrorCode.WHEN_ARGUMENTS,
-        `\`${snippet(node.getText())}\` is a template that holds one \`when()\` and nothing else, where a \`when()\` takes a template.`,
-        'Write the `when()` itself there, without the template around it: `when(a(), A, when(b(), B, C))`.',
-      ).at(node.getStart());
-    }
-  }
+  refuseSoleCall(node, reader);
   return markupOf(node, reader);
 };
 
 /**
  * The branch that the function a `when()` takes means, `(value) => html`…``: its template, which reads the value
- * again wherever the function reads its parameter, and so do the props of the children in it. `loaded` is for the
- * function an async computed's `when()` takes, whose value is what the computed has loaded.
+ * again wherever the function reads its parameter, and so do the props and the slots of the children in it (`given`).
+ * `loaded` is for the function an async computed's `when()` takes, whose value is what the computed has loaded.
  */
 const narrowedBranch = (
   call: ts.CallExpression,
@@ -309,13 +381,9 @@ const narrowedBranch = (
   reader: TemplateReader,
   loaded = false,
 ): string => {
-  const { param, value, body } = narrowing(call, fn, loaded);
-  const before = reader.mounts.length;
-  const text = substituteInTemplate(branchOf(body, reader)!, param, value);
-  for (const mount of reader.mounts.slice(before)) {
-    mount.propsExpression = replaceReferences(mount.propsExpression, param, value);
-  }
-  return text;
+  const { param, value, body } = narrowing(call, fn, isComponentIn(reader), loaded);
+  const given = [{ fn, name: param, value }, ...(reader.given ?? [])];
+  return substituteInTemplate(branchOf(body, { ...reader, given })!, param, value);
 };
 
 /**
@@ -406,6 +474,18 @@ const templateArguments = (call: ts.Node): ts.Expression[] => {
   });
 };
 
+/** The text of a list's `empty` template. It is static, so a component in it is THANE011, as any `${…}` is */
+const emptyOf = (node: ts.Expression, reader: TemplateReader): string | null => {
+  const before = reader.mounts.length;
+  const text = markupOf(node, reader);
+  if (reader.mounts.length === before) return text;
+  throw new TemplateError(
+    ErrorCode.REPEAT_EMPTY_TEMPLATE_SHAPE,
+    `\`repeat()\`'s \`empty\` template, \`${snippet(node.getText())}\`, is static, and a component or a fragment with a \`\${…}\` is not.`,
+    'Show it with a `when()` beside the list: `${when(items().length === 0, NoItems())}`.',
+  ).at(node.getStart());
+};
+
 /**
  * The `${}` that holds an expression, with what is given in it where a directive takes a template, and the html
  * templates written anywhere in it, as templates of their texts. A `when()` written as a branch of a `when()` becomes
@@ -414,6 +494,7 @@ const templateArguments = (call: ts.Node): ts.Expression[] => {
 const expressionSource = (expression: ts.Expression, reader: TemplateReader): string => {
   const edits: SourceEdit[] = [];
   const given = new Set<ts.Node>();
+  const rowProps = new Set<ts.Node>();
   // Read in the order it is written, which is the order that what it mounts is numbered in
   const visit = (node: ts.Node): void => {
     if (given.has(node) || isHtmlTemplate(node)) {
@@ -425,16 +506,23 @@ const expressionSource = (expression: ts.Expression, reader: TemplateReader): st
         return;
       }
     }
+    // The props of a row that is a component, whose slots are compiled as those of any child
+    if (rowProps.has(node)) {
+      edits.push(within(expression, node, withSlots(node as ts.Expression, reader)));
+      return;
+    }
     if (ts.isCallExpression(node)) {
-      if (isFunctionCall(node, FN.REPEAT)) refuseCalledRow(node, reader);
+      const props = isFunctionCall(node, FN.REPEAT) ? componentRowOf(node, reader)?.arguments[0] : undefined;
+      if (props) rowProps.add(props);
       for (const argument of templateArguments(node)) given.add(argument);
     }
     node.forEachChild(visit);
   };
   const textOf = (node: ts.Expression): string | null => {
     // when(value, (v) => html`…`, …): the branch reads the value again wherever it reads v
+    if (!given.has(node)) return markupOf(node, reader);
     const call = node.parent;
-    if (!given.has(node) || !isFunctionCall(call, FN.WHEN)) return markupOf(node, reader);
+    if (!isFunctionCall(call, FN.WHEN)) return emptyOf(node, reader);
     return isWrittenFunction(node) && node === call.arguments[1]
       ? narrowedBranch(call, node, reader)
       : branchOf(node, reader);

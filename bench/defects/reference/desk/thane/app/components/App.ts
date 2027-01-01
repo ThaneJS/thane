@@ -35,6 +35,6 @@ export const App = defineComponent(
         <section data-testid="starred">${TicketRows({ rows: starredTickets, empty: 'no starred tickets' })}</section>
       `,
     )}
-    ${when(view() === 'ticket', html`${TicketView({ id: openId })}`)}
+    ${when(view() === 'ticket', TicketView({ id: openId }))}
   `,
 );

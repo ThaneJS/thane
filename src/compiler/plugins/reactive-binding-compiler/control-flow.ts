@@ -18,7 +18,8 @@
  *   ${when(user(), (u) => html`<p>${u.name}</p>`)}        →  ${when(user(), html`<p>${user().name}</p>`)}
  *
  * The branch reads the value again wherever it reads the parameter, so each of its bindings follows the
- * condition's signals.
+ * condition's signals. A branch that is one child component or one `when()` is written itself, in either form:
+ * `(u) => Card({ name: u.name })`.
  *
  * And the form `when()` has for an async computed, which is given itself, is read as the conditionals it means,
  * each between anchors of its own (`asyncWhen` reads it, the template inliner writes them). Its function receives
@@ -74,6 +75,28 @@ const mapCall = (node: ts.Expression): { items: ts.Expression; row: ts.ArrowFunc
   if (ts.isBlock(row.body)) return null;
   const body = unwrapParens(row.body);
   return isHtmlTemplate(body) || ts.isCallExpression(body) ? { items: callee.expression, row, body } : null;
+};
+
+/** What an html template holds when that is one `${}` and nothing else */
+const soleExpression = (node: ts.Node): ts.Expression | undefined => {
+  if (!isHtmlTemplate(node) || !ts.isTemplateExpression(node.template)) return undefined;
+  const { head, templateSpans } = node.template;
+  const [span, ...others] = templateSpans;
+  const alone = others.length === 0 && (head.text + span!.literal.text).trim() === '';
+  return alone ? unwrapParens(span!.expression) : undefined;
+};
+
+/** Whether an expression is written itself where a template goes: one child component, or one `when()` */
+export const standsAlone = (
+  node: ts.Node | undefined,
+  isComponent: BranchKinds['isComponent'],
+): node is ts.CallExpression =>
+  !!node && ts.isCallExpression(node) && (isFunctionCall(node, FN.WHEN) || isComponent(node));
+
+/** The child component or the `when()` that is all an html template holds, and is written without it */
+export const soleCall = (node: ts.Node, isComponent: BranchKinds['isComponent']): ts.CallExpression | undefined => {
+  const held = soleExpression(node);
+  return standsAlone(held, isComponent) ? held : undefined;
 };
 
 const isAnd = (node: ts.Expression): node is ts.BinaryExpression =>
@@ -153,8 +176,14 @@ const desugar = (expr: ts.Expression, kinds: BranchKinds): ControlFlow | null =>
     return listOf(n) ? 'map' : null;
   };
 
-  /** An html template as it is written, its content cut to `width` characters for a message */
+  /**
+   * An html template as it is written, its content cut to `width` characters for a message. One that holds a child
+   * component or a conditional and nothing else is what it holds, which is written itself
+   */
   const template = (n: ts.TaggedTemplateExpression, width?: number): string => {
+    const held = soleExpression(n);
+    if (held && standsAlone(held, kinds.isComponent)) return source(held);
+    if (held && (ts.isConditionalExpression(held) || isAnd(held)) && formOf(held)) return build(held, width);
     const written = source(n.template).slice(1, -1);
     return `html\`${width === undefined ? written : snippet(written, width)}\``;
   };
@@ -262,50 +291,43 @@ const isSimple = (expr: ts.Expression): boolean => {
   return false;
 };
 
-/** Whether a branch function gives a `when()`, or a template that holds one `when()` and nothing else */
-const holdsOneWhen = (fn: WrittenFunction): boolean => {
-  if (!ts.isArrowFunction(fn) || ts.isBlock(fn.body)) return false;
+/** The child component or the `when()` that is all a branch function gives, in a template or not */
+const callGiven = (fn: WrittenFunction, isComponent: BranchKinds['isComponent']): ts.CallExpression | undefined => {
+  if (!ts.isArrowFunction(fn) || ts.isBlock(fn.body)) return undefined;
   const body = unwrapParens(fn.body);
-  if (isFunctionCall(body, FN.WHEN)) return true;
-  if (!isHtmlTemplate(body) || !ts.isTemplateExpression(body.template)) return false;
-  const { head, templateSpans } = body.template;
-  const [span, ...others] = templateSpans;
-  return (
-    others.length === 0 &&
-    isFunctionCall(unwrapParens(span!.expression), FN.WHEN) &&
-    head.text.trim() === '' &&
-    span!.literal.text.trim() === ''
-  );
+  return standsAlone(body, isComponent) ? body : soleCall(body, isComponent);
 };
 
-/** Whether a function's body is a call, such as a component's: `(user) => Card({ user })` */
+/** Whether a function's body is a call: `(user) => nameOf(user)` */
 const isCallBody = (fn: WrittenFunction): boolean => !ts.isBlock(fn.body) && ts.isCallExpression(unwrapParens(fn.body));
 
 /**
  * The narrowing form's then-branch, `(value) => html\`…\``: the parameter's name, the text that reads the value
- * again (the condition, in parentheses unless it is a name, a call or a member of one), and the body template.
- * Throws THANE014 for a function that does not take one named parameter, or whose body is not an html template or
- * a `when()`. `loaded` is for the function an async computed's `when()` takes, which receives what the computed has
+ * again (the condition, in parentheses unless it is a name, a call or a member of one), and the body: an html
+ * template, a child component or a `when()`. Throws THANE014 for a function that does not take one named parameter,
+ * or whose body is none of these. `loaded` is for the function an async computed's `when()` takes, which receives what the computed has
  * loaded: the value it reads again is a read of the computed.
  */
 export const narrowing = (
   call: ts.CallExpression,
   fn: WrittenFunction,
+  isComponent: BranchKinds['isComponent'],
   loaded = false,
 ): { param: string; value: string; body: ts.TaggedTemplateExpression | ts.CallExpression } => {
   const written = call.getText();
   const [param, ...rest] = fn.parameters;
+  const given = param ? undefined : callGiven(fn, isComponent);
   const fail = (what: string): never => {
     throw new TemplateError(
       ErrorCode.WHEN_ARGUMENTS,
       `The then-branch of \`${snippet(written)}\` is a function ${what}.`,
       // A function that takes nothing reads nothing of the value: the template is what was meant, or the
-      // `when()` that is all the template holds
+      // component or the `when()` that is all it gives
       param && isCallBody(fn)
         ? `Write what it calls in a template: \`(${snippet(param.getText(), 16)}) => html\`\${${snippet(fn.body.getText(), 40)}}\`\`.`
         : !param
-          ? holdsOneWhen(fn)
-            ? 'Write the `when()` itself as the branch, with no function and no template around it: `when(a(), when(b(), B, C))`.'
+          ? given
+            ? `Write \`${snippet(given.getText(), 64)}\` itself as the branch, with no function and no template around it.`
             : 'Write the template itself, `html`…``: a function is for a branch that reads the value, `(value) => html`…``.'
           : loaded
             ? 'Write it `(value) => html`…``: it receives what the async computed has loaded.'
@@ -315,7 +337,7 @@ export const narrowing = (
   if (!param) return fail('that takes no parameter');
   if (rest.length > 0 || !ts.isIdentifier(param.name)) return fail('that does not take one named parameter');
   const body = ts.isArrowFunction(fn) && !ts.isBlock(fn.body) ? unwrapParens(fn.body) : undefined;
-  if (!body || !(isHtmlTemplate(body) || isFunctionCall(body, FN.WHEN)))
+  if (!body || !(isHtmlTemplate(body) || standsAlone(body, isComponent)))
     return fail('whose body is not an `html` template');
   const read = again(call.arguments[0]!);
   return { param: (param.name as ts.Identifier).text, value: loaded ? `${read}()` : read, body };

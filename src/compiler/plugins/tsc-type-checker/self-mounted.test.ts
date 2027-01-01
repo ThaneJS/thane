@@ -14,7 +14,7 @@ export type Any = Component<object>;
 export const Tree${type} = defineComponent<{ stages: Stage[] }>(
   ({ props }) => html\`<ul>\${repeat(
     props.stages,
-    (stage) => html\`<li>\${stage.name} \${when(stage.next.length > 0, html\`\${Tree({ stages: stage.next })}\`)}</li>\`,
+    (stage) => html\`<li>\${stage.name} \${when(stage.next.length > 0, Tree({ stages: stage.next }))}</li>\`,
     { key: 'name' },
   )}</ul>\`,
 );

@@ -64,7 +64,7 @@ export const HardeningLiveProps = defineComponent(() => {
     ${HardeningLiveLabel({ id: 'store', label: `${stock()} in stock`, on: low(), items: tags })}
     ${HardeningLiveLabel({ id: 'tracked', label: stockLabel(), on: false, items: none })}
     ${HardeningLiveWrap({ id: 'wrap', label: 'n' + count(), on: count() > 2, items: names() })}
-    <div class="lp-branch">${when(shown(), html`${HardeningLiveLabel({ id: 'branch', label: 'b' + count(), on: true, items: names() })}`)}</div>
+    <div class="lp-branch">${when(shown(), HardeningLiveLabel({ id: 'branch', label: 'b' + count(), on: true, items: names() }))}</div>
     <ul class="lp-rows">${repeat(todos(), (todo, i) => html`<li>${HardeningLiveLabel({ id: 'row-' + todo.title, label: `${i} ${todo.done() ? 'done' : 'open'} ${count()}`, on: count() > 2, items: none })}</li>`, { key: 'id' })}</ul>
     <div class="lp-direct">${repeat(todos(), (todo) => HardeningLiveLabel({ id: 'direct-' + todo.id, label: todo.title + count(), on: todo.done(), items: none }), { key: 'id' })}</div>
     ${HardeningLiveCard({ title: 'card ' + count(), body: html`<em class="lp-slot">${count()}</em>` })}

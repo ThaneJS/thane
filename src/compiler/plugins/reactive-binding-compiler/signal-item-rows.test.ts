@@ -165,7 +165,7 @@ describe('what a row nests reads the value of the item the row has now', () => {
   });
 
   test("a child in a branch, and one in an inner list's row: their props read the value the row holds", () => {
-    const inBranch = compile('rows(), (row) => html`<li>${when(row().on, html`${Card({ label: row().name })}`)}</li>`');
+    const inBranch = compile('rows(), (row) => html`<li>${when(row().on, Card({ label: row().name }))}</li>`');
     expect(inBranch).toContain('__track(() => { _lv0_0(row$v().name); })');
     expect(inBranch).toContain(FOLLOWS);
     const inInnerRow = compile(
@@ -192,7 +192,7 @@ describe('what a row nests reads the value of the item the row has now', () => {
   });
 
   test('the item passed on in a branch is the item itself, and nothing is followed for it', () => {
-    const out = compile('rows(), (row) => html`<li>${when(count(), html`${Card({ item: row })}`)}</li>`');
+    const out = compile('rows(), (row) => html`<li>${when(count(), Card({ item: row }))}</li>`');
     expect(out).toContain('const row$ = __sig(row);');
     expect(out).toMatch(/row\$\.subscribe\(\(\) => _cd\d+\.u\(\{ item: row \}\), true\)/);
     expect(out).not.toMatch(/row\$v|_follow/);

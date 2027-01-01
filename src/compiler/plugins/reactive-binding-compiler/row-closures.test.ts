@@ -122,7 +122,7 @@ describe("the row's update assigns its new item for the code the row keeps", () 
 describe("a child in a row's branch or inner list follows the row", () => {
   test("in a branch: it follows the row's signal, which the row's update writes", () => {
     const out = compile(
-      '<ul>${repeat(items(), (it) => html`<li>${when(show(), html`${Card({ label: it.n })}`)}</li>`, { key: "id" })}</ul>',
+      '<ul>${repeat(items(), (it) => html`<li>${when(show(), Card({ label: it.n }))}</li>`, { key: "id" })}</ul>',
     );
     expect(out).toContain('const it$ = __sig(it);');
     expect(out).toMatch(/it\$\.subscribe\(\(\) => (_cd\d+)\.u\(\{ label: it\.n \}\), true\)/);
@@ -153,7 +153,7 @@ describe("a child in a row's branch or inner list follows the row", () => {
   });
 
   test('a child in a branch at component level reads no row and is mounted once', () => {
-    const out = compile('${when(show(), html`${Card({ label: suffix() })}`)}');
+    const out = compile('${when(show(), Card({ label: suffix() }))}');
     expect(out).toContain('Card.__f(');
     expect(out).not.toContain('__rc');
   });

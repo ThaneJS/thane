@@ -26,5 +26,5 @@ export const HardeningOwnership = defineComponent(() => {
   const open = signal(true);
   const subscribers = () => (products as unknown as { _s: unknown[] })._s.filter((s) => s !== null).length;
   expose('ownership', { open, products, subscribers });
-  return html`<div>${when(open(), html`${HardeningCartPage()}`)}</div>`;
+  return html`<div>${when(open(), HardeningCartPage())}</div>`;
 });

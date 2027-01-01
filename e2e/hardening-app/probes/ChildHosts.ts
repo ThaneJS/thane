@@ -12,5 +12,5 @@ export const HardeningChildHosts = defineComponent(() => {
   ]);
   expose('childHosts', { rows });
   // prettier-ignore
-  return html`<div class="hosts"><p class="hosts-p">${HardeningProbeCard({ label: 'p' })}</p><table><tbody class="hosts-tbody">${repeat(rows(), (r) => html`<tr><td>${r.g}</td>${HardeningProbeCard({ label: `tr-${r.g}` })}</tr>`, { key: "id" })}</tbody></table><div class="hosts-list">${repeat(rows(), (r) => html`${HardeningProbeCard({ label: `row-${r.g}` })}`, { key: "id" })}</div><svg><foreignObject class="hosts-svg">${HardeningProbeCard({ label: 'svg' })}</foreignObject></svg></div>`;
+  return html`<div class="hosts"><p class="hosts-p">${HardeningProbeCard({ label: 'p' })}</p><table><tbody class="hosts-tbody">${repeat(rows(), (r) => html`<tr><td>${r.g}</td>${HardeningProbeCard({ label: `tr-${r.g}` })}</tr>`, { key: "id" })}</tbody></table><div class="hosts-list">${repeat(rows(), (r) => HardeningProbeCard({ label: `row-${r.g}` }), { key: "id" })}</div><svg><foreignObject class="hosts-svg">${HardeningProbeCard({ label: 'svg' })}</foreignObject></svg></div>`;
 });

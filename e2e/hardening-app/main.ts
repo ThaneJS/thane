@@ -63,7 +63,7 @@ import { HardeningEventModifiers } from './probes/EventModifiers.js';
 import { HardeningRowEvents } from './probes/RowEvents.js';
 import { HardeningOwnership } from './probes/Ownership.js';
 import { HardeningElementRefs } from './probes/ElementRefs.js';
-import { HardeningSlots } from './probes/Slots.js';
+import { HardeningSlots, HardeningSoleCalls } from './probes/Slots.js';
 import { HardeningBindAndClass } from './probes/BindAndClass.js';
 import { HardeningRowSignalAttributes } from './probes/RowSignalAttributes.js';
 import { HardeningRowDirectives } from './probes/RowDirectives.js';
@@ -147,6 +147,7 @@ const probes: Record<string, Component<any>> = {
   ownership: HardeningOwnership,
   elementRefs: HardeningElementRefs,
   slots: HardeningSlots,
+  soleCalls: HardeningSoleCalls,
   bindAndClass: HardeningBindAndClass,
   rowSignalAttributes: HardeningRowSignalAttributes,
   rowDirectives: HardeningRowDirectives,

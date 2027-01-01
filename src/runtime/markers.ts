@@ -83,6 +83,7 @@ export function css(_strings: TemplateStringsArray, ..._values: any[]): string {
  * A conditional: shows `then` while `value` is truthy and `otherwise` (nothing when left out) while it is not,
  * `${when(open(), html`<p>Open</p>`, html`<p>Closed</p>`)}`. A function as `then` receives the value, without
  * the falsy values (`null`, `undefined`, `false`, `0`, `''`): `${when(user(), (u) => html`<p>${u.name}</p>`)}`.
+ * A branch that is one component is its call: `${when(user(), (u) => Card({ user: u }), SignIn())}`.
  *
  * Given an async computed itself, it shows what the computed has to show,
  * `${when(user, (u) => html`<p>${u.name}</p>`, { loading: html`<p>Loading…</p>`, failed: html`<p>Failed</p>` })}`:

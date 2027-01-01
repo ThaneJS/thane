@@ -45,6 +45,7 @@ const FORM: readonly ErrorCode[] = [
   ErrorCode.BINDING_NAME_COLLISION,
   ErrorCode.EVENT_MODIFIER,
   ErrorCode.TAG_VALUE,
+  ErrorCode.NEEDLESS_TEMPLATE,
   // The project and the build itself
   ErrorCode.FILE_NOT_FOUND,
   ErrorCode.PLUGIN_ERROR,
